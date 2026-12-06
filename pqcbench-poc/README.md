@@ -85,6 +85,23 @@ Gotowe wyniki z uruchomienia referencyjnego są w `example_results/`.
 - LLL odzyskuje sekret do `n = 30`, przy `n = 40` tylko czasami, od `n = 50` wcale.
 - BKZ z blokiem 20 działa do `n = 40-50` i przestaje przy `n = 60`.
 
+### Wyniki LWE (`wyniki_7xii/`)
+
+5 instancji × 5 powtórzeń na rozmiar, limit 60 s, q = 97, η = 2, m = 2n.
+W komórce: mediana czasu zegarowego · skuteczność.
+
+| n | `lwe-primal-lll` | `lwe-primal-bkz10` | `lwe-primal-bkz20` | `lwe-primal-bkz30` |
+| --- | --- | --- | --- | --- |
+| 30 | 0.31 s · 100% | 0.63 s · 100% | 0.90 s · 100% | 1.8 s · 100% |
+| 40 | 0.58 s · 20% | 1.3 s · 100% | 1.8 s · 100% | 3.5 s · 100% |
+| 50 | 0.87 s · 0% | 2.5 s · 20% | 3.0 s · 64% | 6.8 s · 100% |
+| 60 | 1.1 s · 0% | 3.0 s · 0% | 4.4 s · 8% | 8.4 s · 20% |
+
+`lwe-bruteforce` sprawdzono tylko do n = 16 (mediana 20 s, 100% skuteczności).
+
+![LWE: czas i skuteczność](wyniki_7xii/plot.png)
+![LWE: zużycie zasobów](wyniki_7xii/resources.png)
+
 ## Opcje polecenia `run`
 
 | Opcja | Znaczenie | Domyślnie |
