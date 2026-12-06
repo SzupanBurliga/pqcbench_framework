@@ -1,0 +1,3 @@
+# SageMath z pip (modularny passagemath) dla ataków ISD na dekodowanie syndromu.
+# Niepotrzebne, jeśli pqcbench działa w środowisku z pełnym SageMath.
+passagemath-modules[gf2]>=10.8

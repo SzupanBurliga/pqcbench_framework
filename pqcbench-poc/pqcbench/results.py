@@ -148,6 +148,7 @@ OPS_UNIT_EN = {
     "węzły enumeracji": "enumeration nodes",
     "węzły enumeracji (z BKZ)": "enumeration nodes incl. BKZ",
     "wielomiany w bazie Gröbnera": "Gröbner basis polynomials",
+    "iteracje ISD": "ISD iterations",
 }
 
 X_LABEL = "instance size (n)"

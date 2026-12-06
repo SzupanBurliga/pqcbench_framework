@@ -10,7 +10,8 @@ problemie (LWE) i trzech metodach:
 | `lwe-primal-bkz20` | atak pierwotny: osadzenie Kannana + BKZ, blok 20 | fpylll |
 
 Problem SVP (najkrótszy wektor kraty) i siedem metod z fpylll opisuje
-sekcja [Problem SVP](#problem-svp) niżej.
+sekcja [Problem SVP](#problem-svp) niżej. Dekodowanie syndromu (kody liniowe)
+i cztery metody opisuje sekcja [Problem SD](#problem-sd-dekodowanie-syndromu).
 
 ## Wymagania
 
@@ -25,6 +26,13 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+Ataki ISD na dekodowanie syndromu wymagają SageMath. Wystarczy wersja z pip
+(z pełną instalacją Sage też powinny działać, ale tego nie testowaliśmy):
+
+```bash
+pip install -r requirements-sage.txt
+```
+
 ## Jak przetestować
 
 ### 1. Testy automatyczne (ok. 5 sekund)
@@ -33,9 +41,11 @@ pip install -r requirements.txt
 python -m pytest -v
 ```
 
-Oczekiwany wynik bez SageMath: `56 passed, 5 skipped` (testy MQ wymagają
-Sage). Testy sprawdzają generatory instancji, weryfikację rozwiązań, każdy
-atak, limit czasu, zapis CSV, podsumowanie, wykresy i powtarzalność wyników.
+Oczekiwany wynik bez SageMath: `76 passed, 22 skipped` (ataki MQ i ISD
+wymagają Sage), a z `requirements-sage.txt`: `93 passed, 5 skipped` (zostają
+testy MQ, które potrzebują jeszcze Singulara). Testy sprawdzają generatory
+instancji, weryfikację rozwiązań, każdy atak, limit czasu, zapis CSV,
+podsumowanie, wykresy i powtarzalność wyników.
 
 ### 2. Lista dostępnych problemów i ataków
 
@@ -167,8 +177,9 @@ pqcbench/
   metrics.py     pomiar czasu, pamięci i liczby operacji
   results.py     zapis CSV, podsumowanie, wykres
   cli.py         polecenia list / run / report
-  problems/      lwe.py, mq.py, svp.py
-  attacks/       lwe_*.py, mq_groebner.py, svp_reduction.py, svp_enum.py
+  problems/      lwe.py, mq.py, sd.py, svp.py
+  attacks/       lwe_*.py, mq_groebner.py, sd_bruteforce.py, sd_isd.py,
+                 svp_reduction.py, svp_enum.py
 tests/           testy pytest
 ```
 
@@ -283,6 +294,118 @@ Wnioski:
   klasycznego BKZ (`BKZ.Param` bez strategii), jak w ataku pierwotnym na LWE.
   Na czystym Windowsie fpylll nie działa: używamy WSL2. W Ubuntu 20.04
   domyślny Python to 3.8, więc środowisko z Pythonem 3.12 tworzy `uv venv -p 3.12`.
+
+## Problem SD (dekodowanie syndromu)
+
+Moduł: `pqcbench/problems/sd.py`, ataki: `pqcbench/attacks/sd_bruteforce.py`
+i `pqcbench/attacks/sd_isd.py`. Testy: `tests/test_sd.py`.
+
+### Instancje
+
+Dane są macierz H (r × n, r = n − k) nad GF(2), syndrom s i waga t. Szukamy
+wektora e z dokładnie t jedynkami, dla którego H·e = s. Na tym problemie opiera
+się m.in. Classic McEliece.
+
+- **Generator**: losowa H pełnego rzędu, domyślnie k = n/2, i losowe ukryte e.
+- **Waga** `t`: domyślnie z granicy Gilberta–Varshamova (największe t, dla którego
+  kula o promieniu t ma co najwyżej 2^r elementów), czyli t ≈ 0,11n. Dla takiej
+  wagi problem jest najtrudniejszy.
+- **Weryfikacja**: H·e = s i waga równa t. Akceptujemy każde poprawne e, nie tylko
+  ukryte, bo na granicy GV instancja może mieć kilka rozwiązań.
+- **Powtórzenia** (`shuffle`): losowa permutacja wierszy i kolumn H.
+
+### Metody
+
+| Metoda | Co robi | Biblioteka | Licznik operacji |
+| --- | --- | --- | --- |
+| `sd-bruteforce` | sprawdza wszystkie wektory o wadze t; punkt odniesienia | numpy (kod własny) | sprawdzeni kandydaci |
+| `sd-prange` | ISD: losuje k pozycji, zakłada, że nie ma w nich błędów, resztę liczy eliminacją Gaussa | SageMath | iteracje ISD |
+| `sd-lee-brickell-p1`, `-p2` | jak Prange, ale dopuszcza do 1 albo 2 błędów w wylosowanych pozycjach | SageMath | iteracje ISD |
+
+Metody ISD używają `LeeBrickellISDAlgorithm` z Sage (Prange to `search_size=0`).
+Losują aż do skutku, więc zwrócony wynik jest zawsze poprawny, a porażka oznacza
+przekroczenie limitu czasu. **Skuteczność to tutaj odsetek prób, które zmieściły
+się w 60 s**, inaczej niż w LWE i SVP, gdzie LLL i BKZ mogą zwrócić zły wynik.
+
+### Eksperyment
+
+```bash
+run="python -m pqcbench run --problem sd --instances 5 --repetitions 5 --timeout 60"
+# po kolei
+$run --grid n=20,30,40,50,60,70,80,90,100,110,120,130,140,150 \
+    --attacks sd-lee-brickell-p1 sd-lee-brickell-p2 --out wyniki_sd
+$run --grid n=20,30,40,50,60,70,80,90,100,110,120 --attacks sd-prange --out wyniki_sd
+$run --grid n=20,30,40,50,60 --attacks sd-bruteforce --out wyniki_sd
+# równolegle, w trzech procesach; wiersze runs.csv dołączone potem do wyniki_sd
+$run --grid n=130,140,150,160 --attacks sd-prange --out results/ext_sd-prange &
+$run --grid n=160,170,180,190 --attacks sd-lee-brickell-p1 --out results/ext_sd-lee-brickell-p1 &
+$run --grid n=160,170,180,190 --attacks sd-lee-brickell-p2 --out results/ext_sd-lee-brickell-p2 &
+```
+
+### Wyniki (`wyniki_sd/`)
+
+5 instancji × 5 powtórzeń na rozmiar (1400 uruchomień: 1271 sukcesów,
+129 timeoutów, 0 błędów), limit 60 s, jeden komputer (Ryzen 5 7600, WSL2,
+Ubuntu 24.04, Python 3.12, passagemath 10.8.15). W komórce: mediana czasu
+zegarowego · skuteczność. Gwiazdka oznacza pomiar równoległy.
+
+| n | `sd-bruteforce` | `sd-prange` | `sd-lee-brickell-p1` | `sd-lee-brickell-p2` |
+| --- | --- | --- | --- | --- |
+| 20 | 0.11 ms · 100% | 2.7 ms · 100% | 2.1 ms · 100% | 2.1 ms · 100% |
+| 40 | 25 ms · 100% | 6.5 ms · 100% | 2.8 ms · 100% | 2.5 ms · 100% |
+| 60 | 16.4 s · 100% | 26 ms · 100% | 4.2 ms · 100% | 3.6 ms · 100% |
+| 80 | – | 183 ms · 100% | 20 ms · 100% | 22 ms · 100% |
+| 100 | – | 1.7 s · 100% | 126 ms · 100% | 62 ms · 100% |
+| 120 | – | 9.2 s · 100% | 0.60 s · 100% | 0.46 s · 100% |
+| 130 | – | 12.2 s · 88% * | 0.65 s · 100% | 0.66 s · 100% |
+| 140 | – | > 60 s · 48% * | 3.4 s · 100% | 1.8 s · 100% |
+| 150 | – | > 60 s · 24% * | 5.1 s · 100% | 4.2 s · 100% |
+| 160 | – | > 60 s · 12% * | 14.5 s · 88% * | 19.4 s · 92% * |
+| 170 | – | – | 33.9 s · 76% * | 19.5 s · 84% * |
+| 180 | – | – | > 60 s · 40% * | 45.9 s · 60% * |
+| 190 | – | – | > 60 s · 28% * | > 60 s · 44% * |
+
+![SD: czas i skuteczność](wyniki_sd/plot.png)
+![SD: zużycie zasobów](wyniki_sd/resources.png)
+
+> **Uwaga: duże n mierzono równolegle.** Prange od n = 130 i Lee–Brickell od
+> n = 160 działały w trzech procesach naraz (gwiazdki w tabeli).
+> Powtórzenie solo po 6 prób każdej metody pokazało, że równoległość wydłużyła
+> czas (mediana) o 3.4% dla `sd-prange` i `sd-lee-brickell-p1` oraz o 7.3% dla
+> `sd-lee-brickell-p2`. Szacowany wpływ na skuteczność to najwyżej ok. 2.5 punktu
+> procentowego, czyli mniej niż jedna próba z 25. Te punkty są wstępne i mogą
+> zostać zastąpione pomiarem pojedynczym.
+
+Wnioski:
+
+- **ISD zmienia tempo wzrostu, a nie tylko stałą.** Czas przeglądu podwaja się co
+  ok. 2 pozycje n, a Prange'a co ok. 7. Przy n = 60 Prange jest ok. 600 razy szybszy.
+- **Lee–Brickell wygrywa z Prange'em** 13–27 razy przy n = 100 i 15–20 razy przy
+  n = 120. Liczba iteracji spada mocniej (p = 2: ok. 100 razy przy n = 100), ale
+  iteracja jest droższa.
+- **p = 1 i p = 2 są blisko siebie.** Dla największych n (160–190) p = 2 ma wyższą
+  skuteczność, ale różnice (4–20 punktów) przy 25 próbach nie są rozstrzygające.
+- **Granica 60 s**: skuteczność Prange'a spada do połowy przy n ≈ 140, a
+  Lee–Brickella przy n ≈ 180.
+- **Pamięć** nie ma znaczenia: poniżej 0.5 MB dla ISD i ok. 3.5 MB dla przeglądu.
+
+### Uwagi techniczne
+
+- **Mediana przy timeoutach.** W tabeli i na wykresach powyżej timeout liczy się
+  jako „ponad 60 s”, więc gdy nie powiedzie się ponad połowa prób, wiadomo tylko,
+  że mediana > 60 s (strzałki na wykresie). `pqcbench report` liczy medianę z samych
+  zakończonych prób, co dla dużych n zaniża czas; tak policzony jest `summary.csv`.
+  Wykresy w `wyniki_sd/` powstały osobnym skryptem, a ponowne `pqcbench report`
+  na tym katalogu je nadpisze.
+- **Krzywe nie są gładkie**: t jest całkowite i rośnie skokami (między n = 100
+  a n = 110 z 11 na 13), a instancji jest tylko 5 na rozmiar. Część z nich ma kilka
+  rozwiązań, co ułatwia atak: po odtworzeniu udanych prób Lee–Brickella znaleźliśmy
+  je w 3 z 5 instancji dla n = 130 i w 2 z 5 dla n = 190, a w żadnej dla n = 180.
+- **Licznik iteracji**: Sage go nie udostępnia, więc `sd_isd.py` liczy losowania
+  zbioru pozycji (także odrzucone, gdy macierz jest osobliwa). Test porównuje
+  średnią z wzorem teoretycznym.
+- **Rozgrzewka**: pierwsze dekodowanie w procesie kosztuje ok. 20 ms na doładowanie
+  modułów Sage, dlatego wykonuje się przy imporcie, poza pomiarem.
 
 ## Ograniczenia PoC
 
