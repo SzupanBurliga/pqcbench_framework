@@ -24,7 +24,7 @@ from fpylll.util import gaussian_heuristic
 
 from pqcbench.attacks.svp_reduction import bkz_reduce, lll_reduce, shortest_row
 from pqcbench.core import Attack, Instance, OpCounter, register_attack
-from pqcbench.problems.svp import full_enumeration
+from pqcbench.problems.svp import enum_nodes, full_enumeration
 
 #: poniżej tego wymiaru przycinanie nic nie daje (fplll też go tam nie stosuje),
 #: a jego optymalizator bywa niestabilny numerycznie, więc enumerujemy w pełni
@@ -91,5 +91,5 @@ class SvpEnumPruned(Attack):
         except EnumerationError:  # w przyciętym drzewie nic nie ma: zwracamy b_1 po BKZ
             vector = shortest_row(M)
         finally:
-            ops.add(enum.get_nodes())
+            ops.add(enum_nodes(enum, n))
         return vector if np.any(vector) else shortest_row(M)

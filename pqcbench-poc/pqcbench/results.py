@@ -65,6 +65,9 @@ def summarize(runs_csv: str | Path) -> pd.DataFrame:
     runs = pd.read_csv(runs_csv)
     if "quality" not in runs.columns:
         runs["quality"] = float("nan")
+    # puste pole w kolumnie z dużymi liczbami potrafi zamienić ją w tekst
+    for column in ("wall_time_s", "cpu_time_s", "mem_peak_kb", "rss_peak_kb", "ops", "quality"):
+        runs[column] = pd.to_numeric(runs[column], errors="coerce")
     done = runs[runs["status"] == "ok"]
     keys = ["problem", "attack", "size"]
 
@@ -85,6 +88,7 @@ def summarize(runs_csv: str | Path) -> pd.DataFrame:
         rss_peak_mean_kb=("rss_peak_kb", "mean"),
         ops_mean=("ops", "mean"),
         quality_median=("quality", "median"),
+        quality_mean=("quality", "mean"),
         quality_max=("quality", "max"),
     )
     columns = [
@@ -102,6 +106,7 @@ def summarize(runs_csv: str | Path) -> pd.DataFrame:
         "ops_mean",
         "ops_unit",
         "quality_median",
+        "quality_mean",
         "quality_max",
     ]
     return summary.join(stats, how="left")[columns].reset_index()
@@ -146,14 +151,15 @@ def _style_axes(axes) -> None:
 
 
 def _has_quality(summary: pd.DataFrame) -> bool:
-    return "quality_median" in summary.columns and summary["quality_median"].notna().any()
+    return "quality_mean" in summary.columns and summary["quality_mean"].notna().any()
 
 
 def plot(summary: pd.DataFrame, path: str | Path) -> None:
     """Mediana czasu (skala log) i skuteczność w funkcji rozmiaru.
 
     Jeśli problem zgłasza jakość rozwiązania (np. SVP: ||v|| / lambda_1),
-    dochodzi trzeci panel z jej medianą.
+    dochodzi trzeci panel z jej średnią (mediana ukrywa porażki, dopóki
+    skuteczność jest powyżej 50%).
     """
     problem = summary["problem"].iloc[0]
     quality = _has_quality(summary)
@@ -170,8 +176,8 @@ def plot(summary: pd.DataFrame, path: str | Path) -> None:
         ax_time.plot(timed["size"], timed["time_median_s"], **style)
         ax_success.plot(data["size"], data["success_rate"] * 100, **style)
         if quality:
-            rated = data.dropna(subset=["quality_median"])
-            axes[2].plot(rated["size"], rated["quality_median"], **style)
+            rated = data.dropna(subset=["quality_mean"])
+            axes[2].plot(rated["size"], rated["quality_mean"], **style)
 
     ax_time.set_yscale("log")
     ax_time.minorticks_off()
@@ -185,7 +191,7 @@ def plot(summary: pd.DataFrame, path: str | Path) -> None:
     ax_success.set_yticks([0, 25, 50, 75, 100])
 
     if quality:
-        axes[2].set_ylabel("mediana ||v|| / λ₁", color=TEXT_SECONDARY)
+        axes[2].set_ylabel("średnia ||v|| / λ₁", color=TEXT_SECONDARY)
         axes[2].axhline(1.0, color=TEXT_SECONDARY, linewidth=1, linestyle="--")
 
     axes[-1].set_xlabel("rozmiar instancji (n)", color=TEXT_SECONDARY)

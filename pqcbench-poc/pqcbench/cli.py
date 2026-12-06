@@ -50,8 +50,8 @@ def report(runs_csv: Path) -> None:
 
     columns = ["attack", "size", "runs", "success_rate", "timeouts",
                "time_median_s", "cpu_median_s", "mem_peak_mean_kb", "ops_mean"]
-    if summary["quality_median"].notna().any():
-        columns.append("quality_median")
+    if summary["quality_mean"].notna().any():
+        columns.append("quality_mean")
     print(summary[columns].to_string(index=False, float_format=lambda v: f"{v:.4g}"))
     print(f"\nPodsumowanie: {summary_csv}\nWykresy:      {figure}, {resources}")
 

@@ -89,9 +89,17 @@ def full_enumeration(M, gh_factor: float | None = None) -> tuple[np.ndarray, int
         except EnumerationError:  # kula bez niezerowych wektorów
             pass
         finally:
-            count = enum.get_nodes()
-            nodes += sum(count) if isinstance(count, (list, tuple)) else count
+            nodes += enum_nodes(enum, M.nrows)
     return vector, int(nodes)
+
+
+def enum_nodes(enum, n: int) -> int:
+    """Liczba odwiedzonych węzłów enumeracji, sumowana po poziomach w Pythonie.
+
+    Enumeration.get_nodes() bez argumentu sumuje poziomy po stronie C i
+    przepełnia się powyżej ~2^31 węzłów (n >= ~54); pojedyncze poziomy nie.
+    """
+    return int(sum(enum.get_nodes(level) for level in range(n)))
 
 
 def shortest_vector(B: np.ndarray) -> np.ndarray:

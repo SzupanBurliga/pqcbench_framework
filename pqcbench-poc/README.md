@@ -9,6 +9,9 @@ problemie (LWE) i trzech metodach:
 | `lwe-primal-lll` | atak pierwotny: osadzenie Kannana + redukcja LLL | fpylll |
 | `lwe-primal-bkz20` | atak pierwotny: osadzenie Kannana + BKZ, blok 20 | fpylll |
 
+Problem SVP (najkrótszy wektor kraty) i siedem metod z fpylll opisuje
+sekcja [Problem SVP](#problem-svp) niżej.
+
 ## Wymagania
 
 - Linux, macOS albo Windows z WSL2 (fpylll nie ma wersji na czysty Windows)
@@ -30,9 +33,9 @@ pip install -r requirements.txt
 python -m pytest -v
 ```
 
-Oczekiwany wynik: `16 passed`. Testy sprawdzają generator instancji,
-weryfikację rozwiązań, każdy z trzech ataków, limit czasu, zapis CSV,
-podsumowanie, wykres i powtarzalność wyników.
+Oczekiwany wynik bez SageMath: `56 passed, 5 skipped` (testy MQ wymagają
+Sage). Testy sprawdzają generatory instancji, weryfikację rozwiązań, każdy
+atak, limit czasu, zapis CSV, podsumowanie, wykresy i powtarzalność wyników.
 
 ### 2. Lista dostępnych problemów i ataków
 
@@ -63,7 +66,10 @@ W katalogu `results/` powstają trzy pliki:
 
 - `runs.csv`: jeden wiersz na każde uruchomienie ataku
 - `summary.csv`: statystyki dla każdej pary (atak, rozmiar)
-- `plot.png`: mediana czasu i skuteczność w funkcji `n`
+- `plot.png`: mediana czasu i skuteczność w funkcji `n` (dla SVP także
+  współczynnik aproksymacji ||v|| / λ₁)
+- `resources.png`: zużycie zasobów w funkcji `n`: mediana czasu CPU,
+  przyrost pamięci ataku i liczba operacji
 
 Podsumowanie i wykres można odtworzyć z istniejących danych:
 
@@ -107,6 +113,7 @@ Parametry LWE: `n` (wymiar sekretu), `m` (liczba próbek, domyślnie `2n`),
 | `mem_peak_kb` | o ile atak podniósł zużycie pamięci procesu |
 | `rss_peak_kb` | szczytowe zużycie pamięci całego procesu |
 | `ops`, `ops_unit` | liczba operacji i co dokładnie jest liczone |
+| `quality` | opcjonalna jakość rozwiązania (`Problem.quality`); SVP: ‖v‖ / λ₁, inne problemy: puste |
 
 ## Jak dodać nową metodę
 
@@ -143,10 +150,122 @@ pqcbench/
   metrics.py     pomiar czasu, pamięci i liczby operacji
   results.py     zapis CSV, podsumowanie, wykres
   cli.py         polecenia list / run / report
-  problems/      lwe.py
-  attacks/       lwe_bruteforce.py, lwe_primal.py
+  problems/      lwe.py, mq.py, svp.py
+  attacks/       lwe_*.py, mq_groebner.py, svp_reduction.py, svp_enum.py
 tests/           testy pytest
 ```
+
+## Problem SVP
+
+Moduł: `pqcbench/problems/svp.py`, ataki: `pqcbench/attacks/svp_reduction.py`
+i `pqcbench/attacks/svp_enum.py`. Testy: `tests/test_svp.py`.
+
+### Instancje
+
+Losowa krata q-arna wymiaru `n` (typ "q-ary", jak w przykładach fpylll):
+
+```
+B = [ q*I_k   0       ]     k = n/2, q = 1021, A losowa (n-k) x k mod q
+    [ A       I_(n-k) ]
+```
+
+- **Rozwiązanie wzorcowe**: generator liczy dokładne λ₁ i jeden najkrótszy
+  wektor (LLL, progresywny BKZ 20 → 30, potem pełna enumeracja z promieniem
+  1.05·GH, a gdy kula jest pusta, z promieniem ‖b₁‖). Generowanie nie wchodzi
+  do pomiaru. Przy n = 50 trwa kilka sekund, przy n = 60 kilka minut, więc
+  dokładne SVP badamy do **n = 54**.
+- **Cache**: λ₁ jest zapisywane w `~/.cache/pqcbench/svp/`, więc kolejne
+  eksperymenty na tych samych ziarnach nie liczą go od nowa. Inny katalog
+  ustawia zmienna `PQCBENCH_CACHE`, a `PQCBENCH_CACHE=` (pusta) wyłącza cache.
+- **Weryfikacja**: wektor musi być całkowity, niezerowy, należeć do kraty
+  (v_L ≡ v_R·A mod q) i mieć ‖v‖² ≤ λ₁². Normy kwadratowe są całkowite,
+  więc porównanie jest dokładne.
+- **Jakość** (`quality`): ‖v‖ / λ₁. 1.0 oznacza dokładne SVP, więcej oznacza,
+  ile razy dłuższy wektor znalazła metoda.
+- **Powtórzenia** (`shuffle`): każde powtórzenie dostaje inną, losową bazę
+  tej samej kraty, B' = U·B z losową macierzą unimodularną U. λ₁ się nie
+  zmienia, ale atak startuje z innego punktu.
+
+### Metody
+
+| Metoda | Co robi | Dokładna? | Licznik operacji |
+| --- | --- | --- | --- |
+| `svp-lll` | LLL, zwraca najkrótszy wiersz bazy | nie | zamiany wektorów w LLL |
+| `svp-bkz10/20/30` | LLL + BKZ z blokiem 10/20/30 (max 8 pętli, auto-abort) | nie (tak, gdy blok ≥ n) | węzły enumeracji w BKZ |
+| `svp-enum` | **pełna enumeracja**: LLL + Schnorr–Euchner bez przycinania, promień ‖b₁‖; punkt odniesienia (atak wyczerpujący) | tak | węzły enumeracji |
+| `svp-enum-bkz20` | pełna enumeracja po BKZ-20, promień 1.05·GH | tak | węzły enumeracji (z BKZ) |
+| `svp-enum-pruned` | enumeracja z przycinaniem (Gama–Nguyen–Regev, `fpylll.Pruning`) po BKZ-20, cel p ≈ 0.9; dla n < 30 pełna | nie (probabilistyczna) | węzły enumeracji (z BKZ) |
+
+### Eksperyment
+
+```bash
+python -m pqcbench run --problem svp --grid n=10,14,18,22,26,30,34,38,42,46,50,54 \
+    --instances 5 --repetitions 5 --timeout 60 \
+    --attacks svp-lll svp-bkz10 svp-bkz20 svp-bkz30 svp-enum-bkz20 svp-enum-pruned --out wyniki_svp
+python -m pqcbench run --problem svp --grid n=10,14,18,22,26,30,34,38,42,46 \
+    --instances 5 --repetitions 5 --timeout 60 --attacks svp-enum --out wyniki_svp
+python -m pqcbench run --problem svp --grid n=50 \
+    --instances 5 --repetitions 1 --timeout 60 --attacks svp-enum --out wyniki_svp
+```
+
+`svp-enum` przy n = 50 przekracza limit 60 s, więc tam robimy tylko 5
+uruchomień (po jednym na instancję), żeby udokumentować timeouty.
+
+### Wyniki (`wyniki_svp/`)
+
+5 instancji × 5 powtórzeń na rozmiar (2055 uruchomień), limit 60 s, jeden
+komputer (WSL2, Ubuntu 20.04, Python 3.12, fpylll 0.6.4). W każdej komórce:
+mediana czasu zegarowego · skuteczność (odsetek uruchomień z ‖v‖ = λ₁).
+
+| n | `svp-lll` | `svp-bkz10` | `svp-bkz20` | `svp-bkz30` | `svp-enum-pruned` | `svp-enum-bkz20` | `svp-enum` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 22 | 2.8 ms · 92% | 7.6 ms · 88% | 6.8 ms · 100% | 5.6 ms · 100% | 7.0 ms · 100% | 6.9 ms · 100% | 3.0 ms · 100% |
+| 30 | 9.8 ms · 44% | 21 ms · 68% | 20 ms · 92% | 18 ms · 100% | 21 ms · 100% | 22 ms · 100% | 11 ms · 100% |
+| 38 | 27 ms · 8% | 52 ms · 44% | 64 ms · 72% | 85 ms · 92% | 67 ms · 96% | 73 ms · 100% | 74 ms · 100% |
+| 42 | 42 ms · 0% | 74 ms · 16% | 90 ms · 48% | 153 ms · 76% | 92 ms · 100% | 147 ms · 100% | 856 ms · 100% |
+| 46 | 61 ms · 4% | 103 ms · 24% | 123 ms · 52% | 250 ms · 64% | 126 ms · 84% | 437 ms · 100% | 16.5 s · 96% |
+| 50 | 91 ms · 0% | 143 ms · 4% | 174 ms · 28% | 349 ms · 56% | 181 ms · 72% | 4.2 s · 100% | timeout · 0% |
+| 54 | 122 ms · 0% | 181 ms · 0% | 218 ms · 8% | 419 ms · 20% | 226 ms · 56% | 37.0 s · 96% | nie uruchamiano |
+
+![SVP: czas, skuteczność i jakość](wyniki_svp/plot.png)
+![SVP: zużycie zasobów](wyniki_svp/resources.png)
+
+Wnioski:
+
+- **Pełna enumeracja (`svp-enum`)** zawsze trafia λ₁, ale jej czas rośnie
+  szybciej niż wykładniczo: 11 ms przy n = 30, 0.86 s przy n = 42, 16.5 s
+  przy n = 46 (jeden timeout), a przy n = 50 wszystkie 5 prób przekracza 60 s.
+- **Silniejszy wstęp to rząd wielkości**: ta sama dokładna enumeracja po BKZ-20
+  z promieniem 1.05·GH (`svp-enum-bkz20`) przy n = 46 trwa 0.44 s zamiast
+  16.5 s i dochodzi do n = 54 (37 s, 1 timeout na 25).
+- **LLL i BKZ** są szybkie (poniżej 0.5 s nawet przy n = 54), ale nie
+  gwarantują najkrótszego wektora. Skuteczność spada z wymiarem tym później,
+  im większy blok: LLL do ~25, BKZ-10 do ~35, BKZ-20 do ~40, BKZ-30 do ~50.
+  Panel jakości pokazuje, że porażki to „prawie": średnio ‖v‖/λ₁ ≤ 1.28 dla LLL
+  i ≤ 1.04 dla BKZ-30 przy n = 54.
+- **Enumeracja z przycinaniem** kosztuje tyle co BKZ-20 (~0.2 s przy n = 54),
+  a znajduje λ₁ częściej niż BKZ-30 (56% vs 20% przy n = 54). To ten sam
+  kompromis czas/skuteczność co w LWE.
+- **Zasoby**: wszystkie metody działają jednowątkowo (czas CPU ≈ czas zegarowy).
+  Pamięć jest mała i rośnie łagodnie (1.5–4.5 MB przyrostu ponad interpreter),
+  bo fpylll redukuje bazę n×n w miejscu, a enumeracja przechodzi drzewo w głąb.
+  Koszt metod różni się więc czasem i liczbą operacji, nie pamięcią.
+
+### Uwagi techniczne
+
+- `fpylll.Enumeration.get_nodes()` sumuje węzły po stronie C i przepełnia się
+  powyżej ~2³¹ węzłów. Kod sumuje teraz poziomy w Pythonie (`enum_nodes`).
+  W tym pomiarze 8 uruchomień `svp-enum-bkz20` przy n = 54 zostało zapisanych
+  przed poprawką: ich `ops` skorygowano o jedno przekręcenie 2³²
+  (ops − 2⁶⁴ + 2³²). Daje to ~47 mln węzłów/s, tyle samo co w pozostałych
+  uruchomieniach. Czasy i skuteczność nie były objęte tym błędem.
+- Optymalizator przycinania fplll (`Pruning.run`) dla n < 30 potrafi zwrócić
+  NaN i zakończyć proces (`std::range_error`), więc `svp-enum-pruned` przycina
+  dopiero od n = 30 (stała `PRUNE_FROM`), a koszt wstępu podaje jako n³.
+- Wheel fpylll z PyPI nie zawiera plików strategii BKZ 2.0, więc używamy
+  klasycznego BKZ (`BKZ.Param` bez strategii), jak w ataku pierwotnym na LWE.
+  Na czystym Windowsie fpylll nie działa: używamy WSL2. W Ubuntu 20.04
+  domyślny Python to 3.8, więc środowisko z Pythonem 3.12 tworzy `uv venv -p 3.12`.
 
 ## Ograniczenia PoC
 
