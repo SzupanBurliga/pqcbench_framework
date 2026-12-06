@@ -11,7 +11,7 @@ import argparse
 from pathlib import Path
 
 from pqcbench import core
-from pqcbench.results import RunWriter, plot, summarize
+from pqcbench.results import RunWriter, plot, plot_resources, summarize
 from pqcbench.runner import run_experiment
 
 
@@ -43,13 +43,17 @@ def report(runs_csv: Path) -> None:
     summary = summarize(runs_csv)
     summary_csv = runs_csv.with_name("summary.csv")
     figure = runs_csv.with_name("plot.png")
+    resources = runs_csv.with_name("resources.png")
     summary.to_csv(summary_csv, index=False)
     plot(summary, figure)
+    plot_resources(summary, resources)
 
-    shown = summary[["attack", "size", "runs", "success_rate", "timeouts",
-                     "time_median_s", "mem_peak_mean_kb", "ops_mean"]]
-    print(shown.to_string(index=False, float_format=lambda v: f"{v:.4g}"))
-    print(f"\nPodsumowanie: {summary_csv}\nWykres:       {figure}")
+    columns = ["attack", "size", "runs", "success_rate", "timeouts",
+               "time_median_s", "cpu_median_s", "mem_peak_mean_kb", "ops_mean"]
+    if summary["quality_mean"].notna().any():
+        columns.append("quality_mean")
+    print(summary[columns].to_string(index=False, float_format=lambda v: f"{v:.4g}"))
+    print(f"\nPodsumowanie: {summary_csv}\nWykresy:      {figure}, {resources}")
 
 
 def cmd_run(args) -> int:
