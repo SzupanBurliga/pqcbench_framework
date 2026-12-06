@@ -62,7 +62,9 @@ def run_single(attack_name: str, instance: Instance, timeout: float) -> dict:
         receiver.close()
 
     solution = result.pop("solution", None)
-    result["success"] = bool(result["status"] == "ok" and problem.verify(instance, solution))
+    finished = result["status"] == "ok"
+    result["success"] = bool(finished and problem.verify(instance, solution))
+    result["quality"] = problem.quality(instance, solution) if finished else None
     return result
 
 

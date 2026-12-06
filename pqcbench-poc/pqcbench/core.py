@@ -62,6 +62,14 @@ class Problem(ABC):
     def verify(self, instance: Instance, solution: Any) -> bool:
         """Zwraca True, jeśli `solution` jest poprawnym rozwiązaniem instancji."""
 
+    def quality(self, instance: Instance, solution: Any) -> float | None:
+        """Opcjonalna miara jakości rozwiązania (kolumna quality w runs.csv).
+
+        Domyślnie None. Rodzina problemów nadpisuje tę metodę, jeśli sama
+        skuteczność to za mało, np. SVP zwraca ||v|| / lambda_1.
+        """
+        return None
+
     def shuffle(self, instance: Instance, rng: np.random.Generator) -> Instance:
         """Zwraca równoważną instancję z losowo zmienioną kolejnością danych.
 
