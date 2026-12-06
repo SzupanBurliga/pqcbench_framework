@@ -91,7 +91,7 @@ def summarize(runs_csv: str | Path) -> pd.DataFrame:
 
 
 # Kolory i znaczniki przypisane na stałe do kolejnych serii.
-SERIES_STYLE = [("#2a78d6", "o"), ("#eb6834", "s"), ("#1baf7a", "^"), ("#6250d6", "D")]
+SERIES_STYLE = [("#2a78d6", "o"), ("#eb6834", "s"), ("#1baf7a", "^"), ("#6250d6", "D"), ("#d23f7a", "v")]
 SURFACE = "#fcfcfb"
 TEXT = "#0b0b0b"
 TEXT_SECONDARY = "#52514e"
