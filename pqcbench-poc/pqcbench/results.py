@@ -139,15 +139,49 @@ def _series(summary: pd.DataFrame):
         yield attack, style, summary[summary["attack"] == attack].sort_values("size")
 
 
+#: angielskie nazwy jednostek licznika operacji (wykresy są po angielsku);
+#: jednostka spoza słownika trafia na wykres bez zmian
+OPS_UNIT_EN = {
+    "sprawdzeni kandydaci": "candidates checked",
+    "zamiany wektorów w LLL": "LLL swaps",
+    "węzły enumeracji w BKZ": "BKZ enumeration nodes",
+    "węzły enumeracji": "enumeration nodes",
+    "węzły enumeracji (z BKZ)": "enumeration nodes incl. BKZ",
+    "wielomiany w bazie Gröbnera": "Gröbner basis polynomials",
+}
+
+X_LABEL = "instance size (n)"
+
+
 def _style_axes(axes) -> None:
     for axis in axes:
         axis.set_facecolor(SURFACE)
         axis.grid(True, which="major", color=GRID, linewidth=0.8)
         axis.set_axisbelow(True)
-        axis.tick_params(colors=TEXT_SECONDARY, length=0)
+        axis.tick_params(colors=TEXT_SECONDARY, length=0, labelbottom=True)
         for side in ("top", "right", "left"):
             axis.spines[side].set_visible(False)
         axis.spines["bottom"].set_color(GRID)
+        axis.set_xlabel(X_LABEL, color=TEXT_SECONDARY)
+
+
+def _panel(axis, title: str, ylabel: str, log: bool = False) -> None:
+    """Tytuł, opis osi Y i legenda (po prawej, poza obszarem danych) jednego panelu."""
+    axis.set_title(title, color=TEXT, fontsize=12, fontweight="bold", loc="left", pad=10)
+    axis.set_ylabel(ylabel, color=TEXT_SECONDARY)
+    if log:
+        axis.set_yscale("log")
+        axis.minorticks_off()
+    axis.legend(frameon=False, labelcolor=TEXT, fontsize=9,
+                loc="upper left", bbox_to_anchor=(1.01, 1.0), borderaxespad=0)
+
+
+def _figure(panels: int):
+    """Panele jeden pod drugim, każdy z własną osią X (bez sharex)."""
+    figure, axes = plt.subplots(panels, 1, figsize=(11, 4.2 * panels), facecolor=SURFACE,
+                                layout="constrained")
+    figure.get_layout_engine().set(h_pad=0.25)
+    return figure, axes
 
 
 def _has_quality(summary: pd.DataFrame) -> bool:
@@ -159,16 +193,12 @@ def plot(summary: pd.DataFrame, path: str | Path) -> None:
 
     Jeśli problem zgłasza jakość rozwiązania (np. SVP: ||v|| / lambda_1),
     dochodzi trzeci panel z jej średnią (mediana ukrywa porażki, dopóki
-    skuteczność jest powyżej 50%).
+    skuteczność jest powyżej 50%). Każdy panel ma własną oś X i legendę,
+    więc da się go wyciąć osobno (np. na slajd).
     """
-    problem = summary["problem"].iloc[0]
+    problem = summary["problem"].iloc[0].upper()
     quality = _has_quality(summary)
-    ratios = [3, 2, 2] if quality else [3, 2]
-
-    figure, axes = plt.subplots(
-        len(ratios), 1, figsize=(8, 9.5 if quality else 7), sharex=True, facecolor=SURFACE,
-        gridspec_kw={"height_ratios": ratios},
-    )
+    figure, axes = _figure(3 if quality else 2)
     ax_time, ax_success = axes[0], axes[1]
 
     for _, style, data in _series(summary):
@@ -179,24 +209,16 @@ def plot(summary: pd.DataFrame, path: str | Path) -> None:
             rated = data.dropna(subset=["quality_mean"])
             axes[2].plot(rated["size"], rated["quality_mean"], **style)
 
-    ax_time.set_yscale("log")
-    ax_time.minorticks_off()
-    ax_time.set_ylabel("mediana czasu [s]", color=TEXT_SECONDARY)
-    ax_time.set_title(f"Problem {problem.upper()}: czas działania i skuteczność metod",
-                      color=TEXT, fontsize=13, fontweight="bold", loc="left", pad=12)
-    ax_time.legend(frameon=False, labelcolor=TEXT, loc="best", fontsize=9)
-
-    ax_success.set_ylabel("skuteczność [%]", color=TEXT_SECONDARY)
+    _panel(ax_time, f"{problem}: running time", "median wall-clock time [s]", log=True)
+    _panel(ax_success, f"{problem}: success rate", "success rate [%]")
     ax_success.set_ylim(-5, 105)
     ax_success.set_yticks([0, 25, 50, 75, 100])
 
     if quality:
-        axes[2].set_ylabel("średnia ||v|| / λ₁", color=TEXT_SECONDARY)
+        _panel(axes[2], f"{problem}: solution quality (1.0 = exact)", "mean ||v|| / λ₁")
         axes[2].axhline(1.0, color=TEXT_SECONDARY, linewidth=1, linestyle="--")
 
-    axes[-1].set_xlabel("rozmiar instancji (n)", color=TEXT_SECONDARY)
     _style_axes(axes)
-    figure.tight_layout()
     figure.savefig(path, dpi=150, facecolor=SURFACE)
     plt.close(figure)
 
@@ -207,10 +229,8 @@ def plot_resources(summary: pd.DataFrame, path: str | Path) -> None:
     Liczba operacji ma inną jednostkę dla każdej metody (legenda podaje jaką),
     więc porównujemy na tym panelu tempo wzrostu, nie wartości między metodami.
     """
-    problem = summary["problem"].iloc[0]
-    figure, (ax_cpu, ax_mem, ax_ops) = plt.subplots(
-        3, 1, figsize=(8, 10), sharex=True, facecolor=SURFACE,
-    )
+    problem = summary["problem"].iloc[0].upper()
+    figure, (ax_cpu, ax_mem, ax_ops) = _figure(3)
 
     for attack, style, data in _series(summary):
         cpu = data.dropna(subset=["cpu_median_s"])
@@ -219,25 +239,15 @@ def plot_resources(summary: pd.DataFrame, path: str | Path) -> None:
         ax_mem.plot(mem["size"], mem["mem_peak_mean_kb"] / 1024, **style)
         ops = data[data["ops_mean"] > 0]
         unit = data["ops_unit"].iloc[0]
+        unit = OPS_UNIT_EN.get(unit, unit)
         ax_ops.plot(ops["size"], ops["ops_mean"], **{**style, "label": f"{attack} ({unit})"})
 
-    ax_cpu.set_yscale("log")
-    ax_cpu.minorticks_off()
-    ax_cpu.set_ylabel("mediana czasu CPU [s]", color=TEXT_SECONDARY)
-    ax_cpu.set_title(f"Problem {problem.upper()}: zużycie zasobów",
-                     color=TEXT, fontsize=13, fontweight="bold", loc="left", pad=12)
-    ax_cpu.legend(frameon=False, labelcolor=TEXT, loc="best", fontsize=9)
-
-    ax_mem.set_ylabel("przyrost pamięci ataku [MB]", color=TEXT_SECONDARY)
+    _panel(ax_cpu, f"{problem}: CPU time", "median CPU time [s]", log=True)
+    _panel(ax_mem, f"{problem}: peak memory of the attack", "memory increase [MB]")
     ax_mem.set_ylim(bottom=0)
-
-    ax_ops.set_yscale("log")
-    ax_ops.minorticks_off()
-    ax_ops.set_ylabel("średnia liczba operacji", color=TEXT_SECONDARY)
-    ax_ops.legend(frameon=False, labelcolor=TEXT, loc="best", fontsize=8)
-    ax_ops.set_xlabel("rozmiar instancji (n)", color=TEXT_SECONDARY)
+    _panel(ax_ops, f"{problem}: operation count (units differ per method)",
+           "mean operation count", log=True)
 
     _style_axes((ax_cpu, ax_mem, ax_ops))
-    figure.tight_layout()
     figure.savefig(path, dpi=150, facecolor=SURFACE)
     plt.close(figure)
