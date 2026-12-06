@@ -27,3 +27,17 @@ def test_bruteforce_counts_at_most_all_candidates():
     ops = OpCounter()
     get_attack("lwe-bruteforce").run(instance.public(), ops)
     assert 1 <= ops.value <= 3**6
+
+
+@pytest.mark.parametrize("attack_name", ["mq-groebner", "mq-groebner-slimgb"])
+@pytest.mark.parametrize("q", [2, 3])
+def test_mq_groebner_solves_instance(attack_name, q):
+    load_plugins()
+    if "mq-groebner" not in ATTACKS:
+        pytest.skip("brak SageMath")
+    problem = get_problem("mq")
+    instance = problem.generate({"n": 8, "m": 10, "q": q}, seed=2)
+    ops = OpCounter()
+    solution = get_attack(attack_name).run(instance.public(), ops)
+    assert problem.verify(instance, solution)
+    assert ops.value > 0
