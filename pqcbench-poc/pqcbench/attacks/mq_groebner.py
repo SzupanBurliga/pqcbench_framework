@@ -105,3 +105,63 @@ class MqGroebnerDefault(_MqGroebner):
 class MqGroebnerSlimgb(_MqGroebner):
     name = "mq-groebner-slimgb"
     algorithm = "libsingular:slimgb"
+
+
+# --- wariant dla GF(2): wielomiany boolowskie (PolyBoRi/BRiAl) ---------------
+# Pierścień boolowski ma wbudowane x_i^2 = x_i, więc nie dodajemy równań ciała
+# i wielomiany są małe. Zwykle ok. 2x szybciej niż ogólny Singular przy n ~ 20.
+
+
+def _boolean_system(instance: Instance):
+    from sage.rings.polynomial.pbori.pbori import BooleanPolynomialRing
+
+    Q, L, b = instance.data["Q"], instance.data["L"], instance.data["b"]
+    m, n = L.shape
+    B = BooleanPolynomialRing(n, "x", order="degrevlex")
+    x = B.gens()
+    eqs = []
+    for k in range(m):
+        f = B(int(b[k]) % 2)
+        for i in range(n):
+            if (int(Q[k, i, i]) + int(L[k, i])) % 2:  # x_i^2 = x_i
+                f += x[i]
+            for j in range(i + 1, n):
+                if Q[k, i, j] % 2:
+                    f += x[i] * x[j]
+        eqs.append(f)
+    return B, eqs
+
+
+def _boolean_solution(B, gb):
+    """Rozwiązanie z bazy Gröbnera nad GF(2) (ustalanie zmiennych, gdy jest ich wiele)."""
+    n = B.n_variables()
+    if any(g.is_one() for g in gb):
+        return None
+    fixed = {}
+    for g in gb:
+        if g.deg() == 1 and len(g.terms()) <= 2:
+            # indeks z nazwy zmiennej (index() na jednomianach bywa odwrócony)
+            fixed[int(str(g.lead())[1:])] = int(g.constant_coefficient())
+    if len(fixed) == n:
+        return np.array([fixed[i] for i in range(n)], dtype=np.int64)
+    free = next(i for i in range(n) if i not in fixed)
+    for c in (0, 1):
+        result = _boolean_solution(B, list(B.ideal(gb + [B.gen(free) + c]).groebner_basis()))
+        if result is not None:
+            return result
+    return None
+
+
+@register_attack
+class MqGroebnerBrial(Attack):
+    name = "mq-groebner-brial"
+    problem = "mq"
+    ops_unit = "wielomiany w bazie Gröbnera"
+
+    def run(self, instance: Instance, ops: OpCounter):
+        if instance.params["q"] != 2:
+            raise ValueError("mq-groebner-brial obsługuje tylko GF(2)")
+        B, eqs = _boolean_system(instance)
+        gb = list(B.ideal(eqs).groebner_basis())
+        ops.add(len(gb))
+        return _boolean_solution(B, gb)

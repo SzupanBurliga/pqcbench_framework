@@ -1,3 +1,6 @@
-# SageMath z pip (modularny passagemath) dla ataków ISD na dekodowanie syndromu.
+# SageMath z pip (modularny passagemath) dla ataków ISD (SD) oraz Gröbnera (MQ;
+# brial = mq-groebner-brial, tylko GF(2)).
 # Niepotrzebne, jeśli pqcbench działa w środowisku z pełnym SageMath.
 passagemath-modules[gf2]>=10.8
+passagemath-singular>=10.8
+passagemath-brial>=10.8
