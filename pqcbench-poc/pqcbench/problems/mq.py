@@ -9,6 +9,17 @@ Szukane: dowolne x w GF(q)^n takie, że F(x) = b. Instancja jest generowana
 z ukrytym rozwiązaniem s (b = F(s)), więc rozwiązanie na pewno istnieje.
 Nad GF(2) wyraz x_i^2 = x_i, więc diagonala Q pokrywa się z częścią liniową;
 to nieszkodliwe, bo układ jest dalej poprawnie zdefiniowany.
+
+Liczba równań m wynika z parametrów (pierwszy pasujący wariant wygrywa):
+
+    m        jawna liczba równań (najwyższy priorytet)
+    mratio   m = ceil(mratio * n / 100); liczba całkowita, więc działa w
+             siatce `--grid` (parse_grid przyjmuje tylko liczby całkowite)
+    (brak)   m = n, układ kwadratowy (obecne zachowanie)
+
+    mratio=200  m = 2n           nadokreślony (jak Fukuoka MQ Challenge, typy I-III)
+    mratio=100  m = n            kwadratowy (domyślny)
+    mratio=67   m = ceil(0.67n)  podokreślony (jak typ IV)
 """
 
 from __future__ import annotations
@@ -26,6 +37,16 @@ def evaluate(Q: np.ndarray, L: np.ndarray, x: np.ndarray, q: int) -> np.ndarray:
     return np.mod(quad + lin, q)
 
 
+def equations(n: int, params: dict) -> int:
+    """Liczba równań: jawne `m`, inaczej `mratio` (% n, w górę), inaczej n."""
+    if "m" in params:
+        return int(params["m"])
+    ratio = int(params.get("mratio", 100))
+    if ratio < 1:
+        raise ValueError(f"mratio musi być >= 1, dostałem {ratio}")
+    return -(-ratio * n // 100)  # ceil bez błędów zmiennoprzecinkowych
+
+
 def _is_prime(q: int) -> bool:
     return q >= 2 and all(q % d for d in range(2, int(q**0.5) + 1))
 
@@ -40,7 +61,7 @@ class MQ(Problem):
     def generate(self, params: dict, seed: int) -> Instance:
         p = {**self.defaults, **params}
         n = int(p["n"])
-        m = int(p.get("m", n))  # domyślnie układ kwadratowy (m = n)
+        m = equations(n, p)
         q = int(p["q"])
         if not _is_prime(q):
             raise ValueError(f"q musi być liczbą pierwszą, dostałem {q}")

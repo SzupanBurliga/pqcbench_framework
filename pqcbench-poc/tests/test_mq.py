@@ -46,3 +46,20 @@ def test_shuffle_keeps_planted_solution_valid():
 def test_non_prime_q_rejected():
     with pytest.raises(ValueError):
         make(q=4)
+
+
+@pytest.mark.parametrize("n, mratio, expected", [(10, 200, 20), (10, 100, 10), (12, 67, 9), (100, 67, 67), (7, 67, 5)])
+def test_mratio_sets_number_of_equations(n, mratio, expected):
+    inst = make(n=n, mratio=mratio)
+    assert inst.params["m"] == expected
+    assert inst.data["Q"].shape[0] == expected
+
+
+def test_default_is_square_and_explicit_m_wins():
+    assert make(n=9).params["m"] == 9
+    assert make(n=9, m=13, mratio=200).params["m"] == 13
+
+
+def test_mratio_must_be_positive():
+    with pytest.raises(ValueError):
+        make(mratio=0)

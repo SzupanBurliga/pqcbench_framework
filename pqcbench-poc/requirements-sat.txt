@@ -1,0 +1,2 @@
+# CryptoMiniSat dla ataków mq-sat-cms i mq-sat-cnf (SAT na problemie MQ).
+pycryptosat>=5.11
