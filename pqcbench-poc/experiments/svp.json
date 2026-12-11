@@ -1,6 +1,6 @@
 {
   "problem": "svp",
-  "description": "SVP na kratach q-arnych (q = 1021, k = n/2): LLL / BKZ / BKZ 2.0, enumeracja, sito Gaussa. lambda_1 liczy generator (cache).",
+  "description": "SVP na kratach q-arnych (q = 1021, k = n/2): LLL / BKZ / BKZ 2.0, enumeracja, sito Gaussa. lambda_1 liczy generator (cache). Rozmiary do n = 56: dla większych samo wyznaczenie lambda_1 trwa dziesiątki minut na instancję.",
   "instances": 10,
   "repetitions": 10,
   "timeout": 300,
@@ -34,8 +34,9 @@
           42,
           46,
           50,
+          52,
           54,
-          58
+          56
         ]
       },
       "pilot_grid": {
@@ -67,8 +68,7 @@
           50,
           52,
           54,
-          56,
-          58
+          56
         ]
       },
       "repetitions": 2,

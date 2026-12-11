@@ -12,6 +12,7 @@ dla SVP). To rząd wielkości, nie gwarancja: czasy zależą od maszyny.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from pqcbench.config import Group
@@ -24,33 +25,64 @@ def _row_times(rows: pd.DataFrame, pilot_timeout: float, final_timeout: float):
     return float(low.mean()), float(high.mean())
 
 
+def _interpolate(points: list[tuple[float, float, float]], size: float) -> tuple[float, float]:
+    """(dolne, górne) średnie czasy przy `size`: interpolacja w skali log między rozmiarami z próby."""
+    xs = [p[0] for p in points]
+    result = []
+    for column in (1, 2):
+        ys = [np.log(max(p[column], 1e-6)) for p in points]
+        if size <= xs[0] or len(xs) == 1:
+            result.append(float(np.exp(ys[0])))
+        elif size >= xs[-1]:
+            slope = (ys[-1] - ys[-2]) / (xs[-1] - xs[-2])
+            result.append(float(np.exp(ys[-1] + slope * (size - xs[-1]))))
+        else:
+            result.append(float(np.exp(np.interp(size, xs, ys))))
+    return result[0], result[1]
+
+
 def estimate_group(group: Group, pilot: pd.DataFrame, pilot_timeout: float,
                    abort_after_timeouts: int, stop_after_zero_sizes: int,
                    size_param: str = "n") -> pd.DataFrame:
-    """Jeden wiersz na (atak, rozmiar): liczba uruchomień i koszt w sekundach procesora."""
+    """Jeden wiersz na (atak, rozmiar): liczba uruchomień i koszt w sekundach procesora.
+
+    Rozmiar, którego nie było w próbie, dostaje czas interpolowany (w skali log)
+    z sąsiednich rozmiarów próby; za ostatnim rozmiarem próby metoda odpada,
+    jeśli w próbie ostatni rozmiar miał skuteczność 0% albo same limity czasu.
+    """
     runs_planned = group.instances * group.repetitions
     out = []
     for attack in group.attacks:
+        measured = {}
+        for size, rows in pilot[pilot["attack"] == attack].groupby("size"):
+            low, high = _row_times(rows, pilot_timeout, group.timeout)
+            measured[int(size)] = (low, high, bool(rows["success"].any()),
+                                   bool((rows["status"] == "timeout").all()))
+        points = [(s, v[0], v[1]) for s, v in sorted(measured.items())]
+        last = max(measured) if measured else None
         dropped = False
         for size in group.grid[size_param]:
-            rows = pilot[(pilot["attack"] == attack) & (pilot["size"] == size)]
-            if dropped:
+            if dropped or not measured:
                 out.append((attack, size, 0, 0.0, 0.0))
                 continue
-            if rows.empty:
-                # próba tu nie dotarła (atak odpadł wcześniej): w pomiarze też odpadnie
-                out.append((attack, size, 0, 0.0, 0.0))
-                dropped = True
-                continue
-            low, high = _row_times(rows, pilot_timeout, group.timeout)
-            all_timeouts = bool((rows["status"] == "timeout").all())
+            if size in measured:
+                low, high, any_success, all_timeouts = measured[size]
+            else:
+                if size > last and (not measured[last][2] or measured[last][3]):
+                    dropped = True
+                    out.append((attack, size, 0, 0.0, 0.0))
+                    continue
+                low, high = _interpolate(points, size)
+                any_success = size <= last
+                all_timeouts = False
             if all_timeouts and abort_after_timeouts:
                 n = min(abort_after_timeouts, runs_planned)
                 out.append((attack, size, n, n * pilot_timeout, n * group.timeout))
                 dropped = True
                 continue
-            out.append((attack, size, runs_planned, runs_planned * low, runs_planned * high))
-            if stop_after_zero_sizes and not rows["success"].any():
+            out.append((attack, size, runs_planned, runs_planned * low,
+                        runs_planned * min(high, group.timeout)))
+            if stop_after_zero_sizes and not any_success:
                 dropped = True
     return pd.DataFrame(out, columns=["attack", "size", "runs", "cpu_s_low", "cpu_s_high"])
 
