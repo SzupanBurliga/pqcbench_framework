@@ -17,7 +17,7 @@ krok) i aktualizujemy wartości układu pochodnymi:
 Układ ma m równań, a słowo tylko 64 bity: filtrujemy po pierwszych 64
 równaniach, a trafienia sprawdzamy na pełnym układzie.
 
-Tylko q = 2 (dla innych q atak zgłasza błąd). Licznik: sprawdzone przypisania
+Tylko q = 2 (dla innych q atak zgłasza błąd). Licznik: sprawdzone przypisania (jednostka "sprawdzeni kandydaci", jak w mq-bruteforce)
 (2^w na krok kodu Graya).
 """
 
@@ -60,7 +60,7 @@ def pack_system(Q: np.ndarray, L: np.ndarray, b: np.ndarray, used: int):
 class MqFes(Attack):
     name = "mq-fes"
     problem = "mq"
-    ops_unit = "sprawdzone przypisania"
+    ops_unit = "sprawdzeni kandydaci"
 
     def run(self, instance: Instance, ops: OpCounter):
         if instance.params["q"] != 2:

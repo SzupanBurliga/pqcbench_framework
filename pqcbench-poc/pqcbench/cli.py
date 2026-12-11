@@ -4,6 +4,7 @@
   python -m pqcbench run --problem lwe --grid n=6,8,10 --attacks lwe-bruteforce
   python -m pqcbench run-config experiments/lwe.json --out wyniki_lwe --jobs 4
   python -m pqcbench report results/runs.csv
+  python -m pqcbench report wyniki_lwe/runs.csv wyniki_svp/runs.csv --out porownanie
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from pathlib import Path
 from pqcbench import core
 from pqcbench.config import groups_of, load_config
 from pqcbench.meta import write_meta
+from pqcbench.plots import full_report
 from pqcbench.results import RunWriter, plot, plot_resources, summarize
 from pqcbench.runner import load_done, run_experiment
 
@@ -42,7 +44,8 @@ def cmd_list(_args) -> int:
     return 0
 
 
-def report(runs_csv: Path) -> None:
+def report(runs_csv: Path, extra_figures: bool = True, cross_dir: Path | None = None) -> None:
+    """summary.csv, plot.png i resources.png obok runs.csv; potem wykresy porównawcze."""
     summary = summarize(runs_csv)
     summary_csv = runs_csv.with_name("summary.csv")
     figure = runs_csv.with_name("plot.png")
@@ -57,6 +60,10 @@ def report(runs_csv: Path) -> None:
         columns.append("quality_mean")
     print(summary[columns].to_string(index=False, float_format=lambda v: f"{v:.4g}"))
     print(f"\nPodsumowanie: {summary_csv}\nWykresy:      {figure}, {resources}")
+    if extra_figures:
+        paths = full_report([runs_csv], cross_dir or runs_csv.parent)
+        print(f"Wykresy porównawcze: {runs_csv.parent / 'figures'}/ "
+              f"i tabela zbiorcza {(cross_dir or runs_csv.parent) / 'summary_all.md'} ({len(paths)} plików)")
 
 
 def make_on_row(writer: RunWriter):
@@ -145,7 +152,12 @@ def cmd_run_config(args) -> int:
 
 
 def cmd_report(args) -> int:
-    report(Path(args.runs_csv))
+    csvs = [Path(p) for p in args.runs_csv]
+    cross = Path(args.out) if args.out else csvs[0].parent
+    for csv_path in csvs:
+        report(csv_path, extra_figures=False)
+    paths = full_report(csvs, cross)
+    print(f"\nWykresy porównawcze i summary_all w: {cross} ({len(paths)} plików)")
     return 0
 
 
@@ -186,8 +198,11 @@ def main(argv: list[str] | None = None) -> int:
     rc.add_argument("--seed", type=int, help="nadpisuje plik")
     rc.set_defaults(func=cmd_run_config)
 
-    rep = commands.add_parser("report", help="podsumowanie i wykres z istniejącego runs.csv")
-    rep.add_argument("runs_csv")
+    rep = commands.add_parser("report", help="podsumowanie i wykresy z istniejących runs.csv")
+    rep.add_argument("runs_csv", nargs="+",
+                     help="jeden lub więcej plików runs.csv (np. LWE i SVP, by porównać metody kratowe)")
+    rep.add_argument("--out", help="katalog na wykresy i tabelę między rodzinami "
+                                   "(domyślnie katalog pierwszego runs.csv)")
     rep.set_defaults(func=cmd_report)
 
     args = parser.parse_args(argv)
