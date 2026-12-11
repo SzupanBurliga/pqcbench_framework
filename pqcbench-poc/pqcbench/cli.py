@@ -2,6 +2,7 @@
 
   python -m pqcbench list
   python -m pqcbench run --problem lwe --grid n=6,8,10 --attacks lwe-bruteforce
+  python -m pqcbench run-config experiments/lwe.json --out wyniki_lwe --jobs 4
   python -m pqcbench report results/runs.csv
 """
 
@@ -11,8 +12,10 @@ import argparse
 from pathlib import Path
 
 from pqcbench import core
+from pqcbench.config import groups_of, load_config
+from pqcbench.meta import write_meta
 from pqcbench.results import RunWriter, plot, plot_resources, summarize
-from pqcbench.runner import run_experiment
+from pqcbench.runner import load_done, run_experiment
 
 
 def parse_grid(items: list[str]) -> dict[str, list[int]]:
@@ -56,31 +59,86 @@ def report(runs_csv: Path) -> None:
     print(f"\nPodsumowanie: {summary_csv}\nWykresy:      {figure}, {resources}")
 
 
+def make_on_row(writer: RunWriter):
+    def on_row(row: dict) -> None:
+        writer.write(row)
+        time = "-" if row["wall_time_s"] is None else f"{row['wall_time_s']:.3f} s"
+        outcome = "sukces" if row["success"] else row["status"] if row["status"] != "ok" else "porażka"
+        print(f"{row['attack']:<22} n={row['size']:<4} inst={row['instance']} "
+              f"powt={row['repetition']}  {outcome:<8} {time}", flush=True)
+    return on_row
+
+
 def cmd_run(args) -> int:
     core.load_plugins()
     attacks = args.attacks or sorted(
         name for name, attack in core.ATTACKS.items() if attack.problem == args.problem
     )
-    runs_csv = Path(args.out) / "runs.csv"
+    out = Path(args.out)
+    runs_csv = out / "runs.csv"
     writer = RunWriter(runs_csv)
-
-    def on_row(row: dict) -> None:
-        writer.write(row)
-        time = "-" if row["wall_time_s"] is None else f"{row['wall_time_s']:.3f} s"
-        outcome = "sukces" if row["success"] else row["status"] if row["status"] != "ok" else "porażka"
-        print(f"{row['attack']:<18} n={row['size']:<4} inst={row['instance']} "
-              f"powt={row['repetition']}  {outcome:<8} {time}", flush=True)
+    grid = parse_grid(args.grid)
+    write_meta(out, {"command": "run", "problem": args.problem, "attacks": attacks, "grid": grid,
+                     "instances": args.instances, "repetitions": args.repetitions,
+                     "timeout_s": args.timeout, "seed": args.seed, "jobs": args.jobs})
 
     run_experiment(
         problem_name=args.problem,
         attack_names=attacks,
-        grid=parse_grid(args.grid),
+        grid=grid,
         instances=args.instances,
         repetitions=args.repetitions,
         timeout=args.timeout,
         seed=args.seed,
-        on_row=on_row,
+        on_row=make_on_row(writer),
+        jobs=args.jobs,
+        existing=[] if args.no_resume else load_done(runs_csv),
+        log=lambda msg: print(msg, flush=True),
     )
+    print()
+    report(runs_csv)
+    return 0
+
+
+def cmd_run_config(args) -> int:
+    core.load_plugins()
+    config = load_config(args.config)
+    groups = groups_of(config, pilot=args.pilot, instances=args.instances,
+                       repetitions=args.repetitions, timeout=args.timeout, attacks=args.attacks)
+    if not groups:
+        raise SystemExit("Żadna grupa nie zawiera wybranych ataków")
+    unknown = {a for g in groups for a in g.attacks} - set(core.ATTACKS)
+    if unknown:
+        raise SystemExit(f"Ataki niedostępne w tym środowisku: {sorted(unknown)} "
+                         f"(zob. `python -m pqcbench list`)")
+
+    out = Path(args.out)
+    runs_csv = out / "runs.csv"
+    writer = RunWriter(runs_csv)
+    seed = int(args.seed if args.seed is not None else config.get("seed", 2025))
+    write_meta(out, {"command": "run-config", "config_file": str(args.config), "config": config,
+                     "pilot": args.pilot, "jobs": args.jobs, "seed": seed,
+                     "groups": [g.__dict__ for g in groups]})
+    for group in groups:
+        print(f"== grupa {group.name}: {len(group.attacks)} metod, siatka {group.grid}, "
+              f"{group.instances} inst. x {group.repetitions} powt., limit {group.timeout:g} s",
+              flush=True)
+        run_experiment(
+            problem_name=config["problem"],
+            attack_names=group.attacks,
+            grid=group.grid,
+            instances=group.instances,
+            repetitions=group.repetitions,
+            timeout=group.timeout,
+            seed=seed,
+            on_row=make_on_row(writer),
+            jobs=args.jobs,
+            existing=load_done(runs_csv),
+            seed_mode="params",
+            abort_after_timeouts=int(config.get("abort_after_timeouts", 0)),
+            stop_after_zero_sizes=int(config.get("stop_after_zero_sizes", 0)),
+            log=lambda msg: print(msg, flush=True),
+        )
     print()
     report(runs_csv)
     return 0
@@ -108,7 +166,25 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--timeout", type=float, default=30.0, help="limit czasu jednego uruchomienia [s]")
     run.add_argument("--seed", type=int, default=1)
     run.add_argument("--out", default="results", help="katalog na wyniki (runs.csv jest dopisywany)")
+    run.add_argument("--jobs", type=int, default=1,
+                     help="ile ataków naraz (osobne procesy; czasy mogą być zawyżone)")
+    run.add_argument("--no-resume", action="store_true",
+                     help="nie pomijaj uruchomień, które już są w runs.csv")
     run.set_defaults(func=cmd_run)
+
+    rc = commands.add_parser("run-config", help="uruchom pomiar opisany plikiem JSON (experiments/)")
+    rc.add_argument("config", help="np. experiments/lwe.json")
+    rc.add_argument("--out", required=True, help="katalog na wyniki (wznawia pomiar, jeśli runs.csv istnieje)")
+    rc.add_argument("--jobs", type=int, default=1,
+                    help="ile ataków naraz; zalecane najwyżej liczba rdzeni fizycznych - 1")
+    rc.add_argument("--pilot", action="store_true",
+                    help="krótki przebieg próbny (siatki pilot_grid, 2 inst. x 2 powt., limit 30 s)")
+    rc.add_argument("--attacks", nargs="+", help="tylko te ataki z pliku")
+    rc.add_argument("--instances", type=int, help="nadpisuje plik")
+    rc.add_argument("--repetitions", type=int, help="nadpisuje plik")
+    rc.add_argument("--timeout", type=float, help="nadpisuje plik [s]")
+    rc.add_argument("--seed", type=int, help="nadpisuje plik")
+    rc.set_defaults(func=cmd_run_config)
 
     rep = commands.add_parser("report", help="podsumowanie i wykres z istniejącego runs.csv")
     rep.add_argument("runs_csv")
