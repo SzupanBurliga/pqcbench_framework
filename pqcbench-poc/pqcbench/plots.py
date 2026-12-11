@@ -177,7 +177,7 @@ def line_style(attack: str, label: str | None = None, **extra) -> dict:
 
 
 def series_plot(axis, stats: pd.DataFrame, y: str, lo: str | None = None, hi: str | None = None,
-                scale: float = 1.0, band_alpha: float = 0.15) -> None:
+                scale: float = 1.0, band_alpha: float = 0.09) -> None:
     for attack, sub in stats.groupby("attack"):
         sub = sub.dropna(subset=[y]).sort_values("size")
         if sub.empty:

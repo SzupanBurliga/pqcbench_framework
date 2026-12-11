@@ -1,17 +1,68 @@
 # pqcbench: benchmark metod kryptoanalizy postkwantowej (PoC)
 
-Minimalna, działająca wersja frameworka. Pokazuje cały przepływ na jednym
-problemie (LWE) i trzech metodach:
+Framework do porównywania metod kryptoanalizy postkwantowej na czterech rodzinach
+problemów: **LWE**, **SVP** (kraty), **SD** (dekodowanie syndromu) i **MQ** (układy
+równań kwadratowych). Każda rodzina ma kilka metod ataku z jednym wspólnym
+interfejsem; runner mierzy czas, pamięć, liczbę operacji i skuteczność, a `report`
+rysuje wykresy porównawcze. Lista wszystkich metod jest w sekcji
+[Wszystkie metody](#wszystkie-metody), pomiary w większej skali (jedna maszyna
+w chmurze) opisuje [Pomiary końcowe w chmurze](#pomiary-końcowe-w-chmurze),
+a wykresy [Wykresy i raport](#wykresy-i-raport).
 
-| Metoda | Co robi | Biblioteka |
+Problem SVP opisuje sekcja [Problem SVP](#problem-svp), dekodowanie syndromu
+sekcja [Problem SD](#problem-sd-dekodowanie-syndromu).
+
+## Wszystkie metody
+
+Pełna lista (`python -m pqcbench list` pokazuje ją z jednostkami liczników).
+Kolumna „Licznik" to jednostka `ops_unit`: operacje można porównywać tylko
+między metodami z tą samą jednostką (zob. wykresy `*_ops.png`).
+
+### LWE (`problems/lwe.py`)
+
+| Metoda | Co robi | Licznik operacji |
 | --- | --- | --- |
-| `lwe-bruteforce` | sprawdza wszystkie sekrety z {-1, 0, 1}^n | numpy (kod własny, punkt odniesienia) |
-| `lwe-primal-lll` | atak pierwotny: osadzenie Kannana + redukcja LLL | fpylll |
-| `lwe-primal-bkz20` | atak pierwotny: osadzenie Kannana + BKZ, blok 20 | fpylll |
+| `lwe-bruteforce` | sprawdza wszystkie sekrety z {-1, 0, 1}^n (punkt odniesienia) | sprawdzeni kandydaci |
+| `lwe-primal-lll` | atak pierwotny: osadzenie Kannana + LLL | zamiany wektorów w LLL |
+| `lwe-primal-bkz10/20/30` | atak pierwotny: osadzenie Kannana + klasyczne BKZ z blokiem 10/20/30 | węzły enumeracji w BKZ |
+| `lwe-primal-bkz2-20/30` | **nowe**: atak pierwotny z progresywnym BKZ 2.0 (przycinanie, preprocessing, auto-abort; bloki 10, 20, 30) | węzły enumeracji w BKZ |
+| `lwe-bdd-lll`, `lwe-bdd-bkz20` | **nowe**: BDD, krata q-arna wymiaru m po LLL / BKZ-20, najbliższa płaszczyzna Babaia i odczyt sekretu z różnicy b − Bv | zamiany wektorów w LLL / węzły enumeracji w BKZ |
 
-Problem SVP (najkrótszy wektor kraty) i siedem metod z fpylll opisuje
-sekcja [Problem SVP](#problem-svp) niżej. Dekodowanie syndromu (kody liniowe)
-i cztery metody opisuje sekcja [Problem SD](#problem-sd-dekodowanie-syndromu).
+### SVP (`problems/svp.py`)
+
+| Metoda | Co robi | Licznik operacji |
+| --- | --- | --- |
+| `svp-lll` | LLL, zwraca najkrótszy wiersz bazy | zamiany wektorów w LLL |
+| `svp-bkz10/20/30` | LLL + klasyczne BKZ z blokiem 10/20/30 | węzły enumeracji w BKZ |
+| `svp-bkz2-20/30` | **nowe**: progresywne BKZ 2.0 (ten sam algorytm co `lwe-primal-bkz2-*`) | węzły enumeracji w BKZ |
+| `svp-enum` | pełna enumeracja po LLL (dokładna, punkt odniesienia) | węzły enumeracji |
+| `svp-enum-bkz20` | pełna enumeracja po BKZ-20, promień 1.05·GH | węzły enumeracji (z BKZ) |
+| `svp-enum-pruned` | enumeracja z przycinaniem po BKZ-20 (p ≈ 0.9) | węzły enumeracji (z BKZ) |
+| `svp-gauss-sieve` | **nowe**: sito Gaussa w numpy (próbnik Kleina, lista parami zredukowana); limit pamięci listy 1 GiB, po jego osiągnięciu zwraca najkrótszy dotychczasowy wektor (porażka zamiast OOM) | redukcje par wektorów |
+
+### SD (`problems/sd.py`)
+
+| Metoda | Co robi | Licznik operacji |
+| --- | --- | --- |
+| `sd-bruteforce` | sprawdza wszystkie wektory wagi t | sprawdzeni kandydaci |
+| `sd-prange` | ISD: zero błędów w zbiorze informacyjnym (Sage) | iteracje ISD |
+| `sd-lee-brickell-p1/p2` | ISD: do 1 / 2 błędów w zbiorze informacyjnym (Sage) | iteracje ISD |
+| `sd-stern-p1/p2` | **nowe**: algorytm Sterna, zbiór informacyjny w dwóch połowach, p błędów w każdej, kolizje na ℓ bitach (tablica); czysty numpy | iteracje ISD |
+| `sd-dumer-p1/p2` | **nowe**: algorytm Dumera, jak Stern, ale zbiór informacyjny rozszerzony do k + ℓ pozycji, a kolizje liczone na ℓ dodatkowych wierszach; czysty numpy | iteracje ISD |
+
+W metodach `-p1/-p2` ℓ ≈ log₂ C(k/2, p). Licznik to liczba losowań zbioru pozycji
+(także odrzuconych, gdy macierz była osobliwa), tak samo jak w ISD z Sage.
+
+### MQ (`problems/mq.py`, domyślnie GF(2))
+
+| Metoda | Co robi | Licznik operacji |
+| --- | --- | --- |
+| `mq-bruteforce` | sprawdza wszystkie przypisania | sprawdzeni kandydaci |
+| `mq-groebner`, `-slimgb`, `-brial` | baza Gröbnera (Singular: domyślna / slimgb; BRiAl) | wielomiany w bazie Gröbnera |
+| `mq-groebner-hybrid-g1/g2/g3` | zgadnięcie g zmiennych + baza Gröbnera | przebadane zgadnięcia |
+| `mq-sat-cms`, `mq-sat-cnf` | SAT (CryptoMiniSat) | klauzule w instancji SAT |
+| `mq-fes` | **nowe**: przeszukiwanie z kodem Graya (Bouillaguet i in.): wartości układu aktualizowane pochodnymi, równania upakowane w słowa 64-bitowe, 2^14 przypisań w jednym kroku numpy; tylko q = 2 | sprawdzeni kandydaci (jak `mq-bruteforce`) |
+| `mq-xl` | **nowe**: XL nad GF(2): mnożenie równań przez jednomiany do stopnia D, linearyzacja, eliminacja Gaussa na macierzy bitowej (uint64) z limitem pamięci 2 GiB; tylko q = 2 | operacje wierszowe w eliminacji |
 
 ## Wymagania
 
@@ -35,15 +86,13 @@ pip install -r requirements-sage.txt
 
 ## Jak przetestować
 
-### 1. Testy automatyczne (ok. 5 sekund)
+### 1. Testy automatyczne (ok. 1 minuta)
 
 ```bash
 python -m pytest -v
 ```
 
-Oczekiwany wynik bez SageMath: `76 passed, 22 skipped` (ataki MQ i ISD
-wymagają Sage), a z `requirements-sage.txt`: `93 passed, 5 skipped` (zostają
-testy MQ, które potrzebują jeszcze Singulara). Testy sprawdzają generatory
+Bez SageMath i pycryptosat testy ich metod są pomijane (`skipped`), reszta przechodzi; z `requirements-sage.txt` i `requirements-sat.txt` przechodzi wszystko. Testy sprawdzają generatory
 instancji, weryfikację rozwiązań, każdy atak, limit czasu, zapis CSV,
 podsumowanie, wykresy i powtarzalność wyników.
 
@@ -55,7 +104,7 @@ python -m pqcbench list
 
 ### 3. Szybki eksperyment (ok. 30 sekund)
 
-Wszystkie trzy metody na małych instancjach:
+Wszystkie metody LWE na małych instancjach (`--instances 2`, `--repetitions 5`, limit 30 s):
 
 ```bash
 python -m pqcbench run --problem lwe --grid n=6,8,10,12,14 --out results
@@ -72,7 +121,7 @@ python -m pqcbench run --problem lwe --grid n=20,30,40,50,60 \
 
 ### 5. Wyniki
 
-W katalogu `results/` powstają trzy pliki:
+W katalogu `results/` powstają m.in. trzy pliki (oraz `meta.json` i podkatalog `figures/`, zob. [Wykresy i raport](#wykresy-i-raport)):
 
 - `runs.csv`: jeden wiersz na każde uruchomienie ataku
 - `summary.csv`: statystyki dla każdej pary (atak, rozmiar)
@@ -114,6 +163,10 @@ W komórce: mediana czasu zegarowego · skuteczność.
 
 ## Opcje polecenia `run`
 
+Polecenia: `list`, `run`, `run-config` (pomiar z pliku JSON), `estimate` (szacowanie czasu), `report`.
+`run` także wznawia: wiersze już obecne w `runs.csv` (atak, rozmiar, instancja,
+powtórzenie, ziarno) są pomijane.
+
 | Opcja | Znaczenie | Domyślnie |
 | --- | --- | --- |
 | `--problem` | rodzina problemów | wymagane |
@@ -124,9 +177,14 @@ W komórce: mediana czasu zegarowego · skuteczność.
 | `--timeout` | limit czasu jednego uruchomienia w sekundach | 30 |
 | `--seed` | ziarno eksperymentu | 1 |
 | `--out` | katalog na wyniki | `results` |
+| `--jobs` | ile ataków naraz (osobne procesy; czasy mogą być zawyżone) | 1 |
+| `--no-resume` | nie pomijaj uruchomień, które już są w `runs.csv` | wznawia |
 
 Parametry LWE: `n` (wymiar sekretu), `m` (liczba próbek, domyślnie `2n`),
 `q` (moduł, domyślnie 97), `eta` (ograniczenie błędu, domyślnie 2).
+
+Osobno: `python -m pqcbench run-config experiments/<rodzina>.json --out <katalog> [--jobs N] [--pilot]`
+(zob. [Pomiary końcowe](#pomiary-końcowe-w-chmurze)).
 
 ## Kolumny w `runs.csv`
 
@@ -141,6 +199,173 @@ Parametry LWE: `n` (wymiar sekretu), `m` (liczba próbek, domyślnie `2n`),
 | `rss_peak_kb` | szczytowe zużycie pamięci całego procesu |
 | `ops`, `ops_unit` | liczba operacji i co dokładnie jest liczone |
 | `quality` | opcjonalna jakość rozwiązania (`Problem.quality`); SVP: ‖v‖ / λ₁, inne problemy: puste |
+
+## Pomiary końcowe w chmurze
+
+Konfiguracje są w `experiments/` (po jednej na rodzinę: `lwe.json`, `svp.json`,
+`sd.json`, `mq.json`). Każda zawiera listę metod podzieloną na grupy (osobne
+siatki rozmiarów dla metod szybkich i wolnych), liczbę instancji i powtórzeń,
+limit czasu i ziarno. Domyślna skala końcowa to **10 instancji × 10 powtórzeń,
+limit 300 s na uruchomienie**; grupy wolnych metod (przegląd, enumeracja,
+algebraiczne, ISD) mają 2–3 powtórzenia, żeby zmieścić się w czasie (liczba instancji
+zostaje 10, to ona daje niezależne próbki).
+
+```bash
+python -m pqcbench run-config experiments/lwe.json --out wyniki_final/lwe --jobs 3
+```
+
+### Instalacja na czystym Ubuntu (22.04 / 24.04)
+
+```bash
+sudo apt update && sudo apt install -y git python3 python3-venv python3-dev build-essential
+git clone https://github.com/SzupanBurliga/pqcbench_framework.git
+cd pqcbench_framework/pqcbench-poc
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r requirements-sage.txt -r requirements-sat.txt
+python -m pytest -q                       # ok. 1 minuty, wszystko ma przejść
+python -m pqcbench list                   # sprawdź, że nic nie jest "niedostępne"
+```
+
+Wheel fpylll i passagemath mają gotowe pliki dla Linuksa x86-64 i Pythona 3.10–3.12,
+więc kompilator nie powinien być potrzebny, ale jest bezpieczniej go mieć.
+
+### Uruchomienie w tle
+
+```bash
+# krótki przebieg próbny wszystkich rodzin (kilkanaście minut): 2 inst. x 2 powt., limit 30 s
+PILOT=1 OUT=/tmp/pilot scripts/run_all.sh
+
+# pomiar końcowy w tle; przeżyje zamknięcie SSH
+nohup scripts/run_all.sh > /dev/null 2>&1 &
+# albo w tmux:  tmux new -s pqc  'scripts/run_all.sh'
+# jedna rodzina:  scripts/run_all.sh sd
+```
+
+`scripts/run_all.sh` uruchamia rodziny po kolei (`lwe svp sd mq`), zapisuje wyniki
+w `wyniki_final/<rodzina>/` (zmienna `OUT`), log w `wyniki_final/run_all.log`,
+a na końcu robi raport porównawczy w `wyniki_final/porownanie/`.
+`JOBS` ustawia liczbę równoległych ataków (domyślnie rdzenie fizyczne − 1).
+
+**Postęp:**
+
+```bash
+tail -f wyniki_final/run_all.log                    # bieżące uruchomienia
+wc -l wyniki_final/*/runs.csv                       # liczba zakończonych uruchomień
+python -m pqcbench report wyniki_final/lwe/runs.csv # wykresy z tego, co już jest
+```
+
+**Wznowienie po przerwaniu** (restart maszyny, `kill`, przekroczony czas): uruchom
+to samo polecenie jeszcze raz. Uruchomienia, które już są w `runs.csv`
+(atak, rozmiar, instancja, powtórzenie, ziarno), są pomijane, więc nic się nie
+dubluje. Uwaga: wiersz zapisany z błędem (`status=error`) też uchodzi za wykonany;
+żeby go powtórzyć, usuń go z `runs.csv`.
+
+### Równoległość (`--jobs N`)
+
+`--jobs N` uruchamia N ataków naraz, każdy w osobnym procesie. **Równoległe
+uruchomienia mogą zawyżać czasy**: procesy dzielą procesor (turbo-boost,
+hyper-threading), pamięć podręczną i przepustowość pamięci. Zalecamy N nie
+większe niż liczba **fizycznych** rdzeni minus 1 (`lscpu`, pole „Core(s) per
+socket"; `scripts/run_all.sh` tak liczy domyślnie). Procesy ataków dostają
+`OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1`, więc numpy/BLAS nie
+odpalają dodatkowych wątków (fpylll jest jednowątkowy). Raport powinien podawać
+użyte `--jobs`; trafia ono do `meta.json`. Pamięć: `mq-xl` ma limit macierzy
+2 GiB, a `svp-gauss-sieve` 1 GiB listy wektorów, więc przy N procesach licz
+się z kilkoma GiB na proces w najgorszym przypadku.
+
+### Wczesne przerwanie
+
+Żeby nie spędzać godzin na rozmiarach bez szans, konfiguracje mają:
+
+- `abort_after_timeouts: 10`: jeśli pierwsze 10 uruchomień metody na danym rozmiarze
+  (z różnych instancji) przekroczyło limit, reszta tego rozmiaru jest pomijana,
+- `stop_after_zero_sizes: 1`: po rozmiarze ze skutecznością 0% metoda nie jest
+  uruchamiana na większych.
+
+Dzięki temu dla każdej metody widać pełne przejście od 100% do 0% (albo do limitu czasu),
+a koszt ogonu to najwyżej 10 × 300 s. Pominięte uruchomienia nie trafiają do `runs.csv`
+(liczba wierszy w tym rozmiarze jest wtedy mniejsza niż 10 × 10; wykresy to uwzględniają,
+bo liczą skuteczność z faktycznie wykonanych uruchomień).
+
+### `meta.json`
+
+Każdy `run` / `run-config` dopisuje wpis do `meta.json` w katalogu wyników: model
+CPU, liczba rdzeni logicznych i fizycznych, RAM, system, wersja Pythona i bibliotek,
+commit git (i czy drzewo było brudne), cały plik konfiguracji i parametry pomiaru
+(w tym `--jobs`). Nazwy hosta ani użytkownika nie zapisujemy.
+
+### Szacowany czas pomiarów końcowych
+
+Oszacowanie z `python -m pqcbench estimate experiments/<rodzina>.json <pilot>/runs.csv --jobs 7`,
+gdzie `<pilot>` to przebieg kalibracyjny całej siatki z limitem 30 s i 2 instancjami
+(`run-config ... --instances 2 --repetitions 1 --timeout 30`), wykonany na laptopie
+(Intel i5-1145G7, 4 rdzenie fizyczne, WSL2, `--jobs 3`). Liczba godzin zakłada
+`--jobs 7` na maszynie z 8 rdzeniami o podobnej wydajności na rdzeń. Rozmiary, na które
+limit 30 s nie pozwolił dojść, estymator ekstrapoluje wykładniczo (czas do
+rozwiązania traktuje jak rozkład wykładniczy: tak zachowują się metody Las Vegas,
+np. ISD). „Górne" to oszacowanie pesymistyczne: każde uruchomienie na takim
+rozmiarze trwa pełne 300 s.
+
+| Rodzina | Skala (instancje × powtórzenia) | Oczekiwany czas | Górne oszacowanie |
+| --- | --- | --- | --- |
+| LWE (`lwe.json`) | 10 × 10 (przegląd: 10 × 2) | ok. 1,5 h | 2 h |
+| SVP (`svp.json`) | 10 × 10 (metody dokładne: 10 × 3) | ok. 1,3 h + generowanie λ₁ | 4 h |
+| SD (`sd.json`) | 10 × 2 (przegląd i wszystkie ISD) | ok. 3,3 h | 10 h |
+| MQ (`mq.json`) | 10 × 2 (wszystkie grupy) | ok. 2,9 h | 6 h |
+
+Uwagi:
+
+- Mniej powtórzeń dla metod wolnych wynika z budżetu czasu: przy limicie 300 s jedna
+  seria (rozmiar w okolicy progu) kosztuje setki rdzeniogodzin, gdy ma 100 uruchomień.
+  Liczba instancji zostaje 10; powtórzenia to losowa zmiana kolejności danych.
+- **Generowanie instancji SVP** nie wchodzi do pomiaru ani do oszacowania: λ₁ liczy
+  generator (cache w `~/.cache/pqcbench/svp/`). Przy n = 56 to ok. minuty na instancję
+  (równolegle przy `--jobs`), przy n = 58 kilkanaście minut, a dla większych n godziny,
+  dlatego siatka SVP kończy się na 56 (metody dokładne: 58).
+- Rozrzut wzdłuż skali jest duży (w SD czas do rozwiązania ma ogon wykładniczy),
+  a wczesne przerwanie (zob. wyżej) ogranicza koszt rozmiarów bez szans. Jeśli czas
+  się nie mieści, zmniejsz `repetitions` w odpowiedniej grupie pliku konfiguracji.
+- Pomiar da się wznowić, więc nic się nie traci przy przekroczeniu budżetu.
+
+## Wykresy i raport
+
+```bash
+python -m pqcbench report wyniki_final/lwe/runs.csv                    # jedna rodzina
+python -m pqcbench report wyniki_final/{lwe,svp,sd,mq}/runs.csv --out wyniki_final/porownanie
+```
+
+`report` zapisuje obok każdego `runs.csv` stare `summary.csv`, `plot.png`
+i `resources.png`, a nowe wykresy w podkatalogu `figures/`. PNG mają 200 dpi,
+do każdego jest też SVG. Wykresy mają angielskie opisy (jak dotąd), jedną oś Y na
+panelu i legendę przy każdym wykresie z kilkoma seriami.
+
+Dla każdej rodziny (`figures/<rodzina>_*.png`):
+
+| Plik | Co pokazuje |
+| --- | --- |
+| `*_success` | skuteczność w funkcji rozmiaru; pasmo to 95% przedział Wilsona (liczony po uruchomieniach, więc przybliżony: powtórzenia tej samej instancji nie są niezależne) |
+| `*_time` | mediana czasu zegarowego **uruchomień udanych** (skala log), pasmo 25–75% |
+| `*_memory` | przyrost pamięci procesu ataku (mediana i kwartyle po zakończonych uruchomieniach) |
+| `*_thresholds` | lewy panel: rozmiar, przy którym skuteczność pierwszy raz spada poniżej 50% (interpolacja liniowa między punktami siatki); prawy: mediana czasu udanych uruchomień przy tym rozmiarze (interpolacja w skali log). Kreskowany słupek: próg nieosiągnięty na siatce (≥ największy rozmiar) albo już poniżej 50% na najmniejszym (<) |
+| `*_ops` | liczba operacji (mediana po zakończonych uruchomieniach), **osobny panel dla każdej jednostki licznika**, tylko dla jednostek, które mają co najmniej 2 metody. Metody z unikalną jednostką się tu nie pojawiają |
+
+Między rodzinami (w katalogu `--out`):
+
+- `lattice_lwe_vs_svp.png`: te same algorytmy redukcji (LLL, BKZ-10/20/30, BKZ 2.0)
+  na LWE i SVP. Oś X to wymiar kraty, na której pracuje algorytm (atak pierwotny
+  na LWE: n + m + 1, SVP: n), osobne panele dla skuteczności i czasu, kolor =
+  algorytm, styl linii = problem (ciągła: LWE, kreskowana: SVP),
+- `summary_all.csv`, `summary_all.md`: rodzina, metoda, próg 50%, mediana czasu
+  przy progu, maksymalna pamięć (przyrost ponad stan sprzed ataku, po zakończonych
+  uruchomieniach), liczba uruchomień, liczba przekroczeń limitu.
+
+Kolor i znacznik zależą od nazwy algorytmu (`pqcbench/style.py`, paleta
+Okabe–Ito przyjazna daltonistom), więc np. BKZ-20 ma ten sam kolor w LWE i SVP,
+a `sd-stern-p2` na każdym wykresie.
+
+Wyniki zebrane wcześniej (`wyniki_7xii`, `wyniki_svp`, `wyniki_sd`, `wyniki_mq_5x5`)
+przechodzą przez `report` bez zmian. Wykresy `plot.png` z `wyniki_sd/` to wciąż
+ręczna wersja ze strzałkami „> 60 s"; `report` ją nadpisze.
 
 ## Jak dodać nową metodę
 
@@ -175,11 +400,18 @@ pqcbench/
   core.py        interfejsy Problem i Attack, typ Instance, rejestr wtyczek
   runner.py      plan eksperymentu, osobny proces na atak, limit czasu
   metrics.py     pomiar czasu, pamięci i liczby operacji
-  results.py     zapis CSV, podsumowanie, wykres
-  cli.py         polecenia list / run / report
+  results.py     zapis CSV, podsumowanie, proste wykresy (plot.png, resources.png)
+  plots.py       wykresy porównawcze, progi 50%, summary_all
+  style.py       wspólna paleta i znaczniki (ten sam algorytm = ten sam kolor)
+  config.py      pliki konfiguracji pomiarów (experiments/*.json)
+  estimate.py    szacowanie czasu pomiarów z przebiegu próbnego
+  meta.py        meta.json: maszyna, biblioteki, commit, parametry
+  cli.py         polecenia list / run / run-config / estimate / report
   problems/      lwe.py, mq.py, sd.py, svp.py
-  attacks/       lwe_*.py, mq_groebner.py, sd_bruteforce.py, sd_isd.py,
-                 svp_reduction.py, svp_enum.py
+  attacks/       lwe_*.py, mq_*.py, sd_*.py, svp_*.py (jeden plik na metodę lub grupę wariantów)
+  data/          strategie przycinania BKZ 2.0 (kopia z fplll)
+experiments/     konfiguracje pomiarów końcowych (lwe/svp/sd/mq.json)
+scripts/         run_all.sh: wszystkie rodziny po kolei, log, wznawianie
 tests/           testy pytest
 ```
 
@@ -290,8 +522,10 @@ Wnioski:
 - Optymalizator przycinania fplll (`Pruning.run`) dla n < 30 potrafi zwrócić
   NaN i zakończyć proces (`std::range_error`), więc `svp-enum-pruned` przycina
   dopiero od n = 30 (stała `PRUNE_FROM`), a koszt wstępu podaje jako n³.
-- Wheel fpylll z PyPI nie zawiera plików strategii BKZ 2.0, więc używamy
+- Wheel fpylll z PyPI nie zawiera plików strategii BKZ 2.0, więc klasyczne `svp-bkz*` używają
   klasycznego BKZ (`BKZ.Param` bez strategii), jak w ataku pierwotnym na LWE.
+  Nowe `svp-bkz2-*` i `lwe-primal-bkz2-*` korzystają z kopii strategii
+  przycinania dołączonej do repozytorium (`pqcbench/data/`).
   Na czystym Windowsie fpylll nie działa: używamy WSL2. W Ubuntu 20.04
   domyślny Python to 3.8, więc środowisko z Pythonem 3.12 tworzy `uv venv -p 3.12`.
 
@@ -412,6 +646,8 @@ Wnioski:
 - Dokładny pomiar `mem_peak_kb` działa na Linuksie (także WSL2). Na macOS
   wartość może być zawyżona o stałą, bo systemu nie da się poprosić o
   wyzerowanie licznika szczytowego zużycia pamięci.
-- Liczba operacji ma inną jednostkę dla każdej metody (kolumna `ops_unit`),
-  więc nie należy jej porównywać między metodami.
-- Konfiguracja tylko z wiersza poleceń; plik konfiguracyjny dojdzie później.
+- Liczba operacji ma jednostkę zależną od metody (kolumna `ops_unit`): porównujemy ją
+  tylko między metodami z tą samą jednostką (wykresy `*_ops`).
+- `mq-fes` i `mq-xl` obsługują tylko GF(2); `mq-xl` jest użyteczny głównie dla układów
+  nadokreślonych (`mratio=200`), bo macierz szybko przekracza limit pamięci.
+- Czas uruchomień przy `--jobs > 1` bywa zawyżony (zob. wyżej).
