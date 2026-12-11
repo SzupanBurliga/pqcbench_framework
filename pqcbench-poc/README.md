@@ -102,6 +102,18 @@ podsumowanie, wykresy i powtarzalność wyników.
 python -m pqcbench list
 ```
 
+### Tryb interaktywny
+
+```bash
+python -m pqcbench interactive
+```
+
+Menu pyta o rodzinę, metody (numery po przecinku albo `all`), rozmiary, liczbę
+instancji i powtórzeń oraz limit czasu (są domyślne wartości), uruchamia pomiar
+i od razu tworzy wykresy w `wyniki_interaktywne/<rodzina>_<data>/`
+(`runs.csv`, `summary.csv`, `plot.png`, `resources.png`, `figures/` z wykresami porównawczymi
+i `summary_all.md`).
+
 ### 3. Szybki eksperyment (ok. 30 sekund)
 
 Wszystkie metody LWE na małych instancjach (`--instances 2`, `--repetitions 5`, limit 30 s):

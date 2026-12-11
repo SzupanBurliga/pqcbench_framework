@@ -171,6 +171,13 @@ def cmd_estimate(args) -> int:
     return 0
 
 
+def cmd_interactive(_args) -> int:
+    from pqcbench.interactive import interactive
+
+    interactive()
+    return 0
+
+
 def cmd_report(args) -> int:
     csvs = [Path(p) for p in args.runs_csv]
     cross = Path(args.out) if args.out else csvs[0].parent
@@ -187,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("list", help="pokaż dostępne problemy i ataki").set_defaults(func=cmd_list)
+    commands.add_parser("interactive", help="wybierz rodzinę i metody z menu; wykresy powstają od razu"
+                        ).set_defaults(func=cmd_interactive)
 
     run = commands.add_parser("run", help="uruchom eksperyment")
     run.add_argument("--problem", required=True)
