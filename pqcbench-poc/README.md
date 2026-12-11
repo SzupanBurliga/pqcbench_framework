@@ -104,15 +104,32 @@ python -m pqcbench list
 
 ### Tryb interaktywny
 
+Menu w terminalu: sam wybierasz rodzinę i metody, a po pomiarze wykresy powstają od razu.
+
 ```bash
+cd pqcbench-poc
+source .venv/bin/activate
 python -m pqcbench interactive
 ```
 
-Menu pyta o rodzinę, metody (numery po przecinku albo `all`), rozmiary, liczbę
-instancji i powtórzeń oraz limit czasu (są domyślne wartości), uruchamia pomiar
-i od razu tworzy wykresy w `wyniki_interaktywne/<rodzina>_<data>/`
-(`runs.csv`, `summary.csv`, `plot.png`, `resources.png`, `figures/` z wykresami porównawczymi
-i `summary_all.md`).
+Jak tego używać:
+
+1. **Rodzina**: naciśnij jeden klawisz z numerem (np. `2`). Nie trzeba Entera, od razu przechodzi dalej.
+2. **Metody**: lista z polami `[x]`. Klawisz z numerem lub literą przy metodzie
+   przełącza jej zaznaczenie, `a` zaznacza wszystkie, `n` żadną, **Enter** zatwierdza.
+3. **Parametry**: rozmiary `n` (po przecinku), liczba instancji, powtórzeń i limit
+   czasu. Tu wpisujesz wartość i zatwierdzasz **Enterem**; sam Enter bierze wartość
+   domyślną z nawiasu (małe rozmiary, 2 × 2, 30 s: kilka minut). Na końcu Enter
+   rozpoczyna pomiar.
+4. Na ekranie widać postęp (`[12/40] lwe-primal-lll n=20 ... sukces`), a na koniec
+   ścieżkę do wyników. Ctrl-C przerywa w dowolnym momencie.
+
+Wyniki trafiają do `wyniki_interaktywne/<rodzina>_<data>/`:
+`runs.csv`, `summary.csv`, `plot.png`, `resources.png`, `figures/` (skuteczność, czas,
+pamięć, progi 50%, operacje) i `summary_all.md`. Folder otworzysz w WSL poleceniem
+`explorer.exe wyniki_interaktywne`. Metody z SageMath / pycryptosat są w menu tylko
+po zainstalowaniu tych bibliotek (`pip install -r requirements-sage.txt -r requirements-sat.txt`).
+Kolory wyłącza zmienna `NO_COLOR=1`.
 
 ### 3. Szybki eksperyment (ok. 30 sekund)
 
