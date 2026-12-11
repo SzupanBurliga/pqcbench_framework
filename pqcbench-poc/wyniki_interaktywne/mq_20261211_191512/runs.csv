@@ -1,0 +1,13 @@
+problem,attack,size,params,instance,instance_seed,repetition,status,success,wall_time_s,cpu_time_s,mem_peak_kb,rss_peak_kb,ops,ops_unit,timeout_s,error,quality
+mq,mq-groebner-slimgb,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,0,ok,True,0.006272233000345295,0.006380977999999982,2328,182780,10,wielomiany w bazie Gröbnera,10.0,,
+mq,mq-sat-cms,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,0,ok,True,0.010976232999382773,0.010959088999999977,2520,183048,155,klauzule w instancji SAT,10.0,,
+mq,mq-sat-cnf,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,0,ok,True,0.021653280000464292,0.021972756000000038,3160,183356,2131,klauzule w instancji SAT,10.0,,
+mq,mq-xl,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,0,ok,True,0.002922382998804096,0.002954587000000064,3356,183932,79,operacje wierszowe w eliminacji,10.0,,
+mq,mq-groebner-slimgb,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,1,ok,True,0.0054356969994842075,0.005497705000000019,2408,182896,10,wielomiany w bazie Gröbnera,10.0,,
+mq,mq-sat-cms,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,1,ok,True,0.009350113999971654,0.009437660999999986,2524,183104,155,klauzule w instancji SAT,10.0,,
+mq,mq-sat-cnf,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,1,ok,True,0.018593544999021105,0.018770304000000015,3044,183596,2131,klauzule w instancji SAT,10.0,,
+mq,mq-xl,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,1,ok,True,0.0026554450014373288,0.002670993000000066,3348,183824,89,operacje wierszowe w eliminacji,10.0,,
+mq,mq-groebner-slimgb,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,2,ok,True,0.005242734001512872,0.005277697999999997,2320,183152,10,wielomiany w bazie Gröbnera,10.0,,
+mq,mq-sat-cms,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,2,ok,True,0.010407551999378484,0.010463443999999988,2464,182632,155,klauzule w instancji SAT,10.0,,
+mq,mq-sat-cnf,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,2,ok,True,0.017494340001576347,0.01759073099999997,2864,183344,2131,klauzule w instancji SAT,10.0,,
+mq,mq-xl,10,"{""m"": 20, ""n"": 10, ""q"": 2}",0,3023998541,2,error,False,,,,,,operacje wierszowe w eliminacji,10.0,proces ataku zakończył się bez wyniku,
