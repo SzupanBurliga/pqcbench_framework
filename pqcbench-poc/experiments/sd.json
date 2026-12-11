@@ -39,25 +39,46 @@
       }
     },
     {
-      "name": "isd",
+      "name": "isd-prange",
       "attacks": [
-        "sd-prange",
-        "sd-lee-brickell-p1",
-        "sd-lee-brickell-p2",
-        "sd-stern-p1",
-        "sd-stern-p2",
-        "sd-dumer-p1",
-        "sd-dumer-p2"
+        "sd-prange"
       ],
       "grid": {
         "n": [
           60,
           80,
           100,
+          110,
           120,
           130,
           140,
           150,
+          160
+        ]
+      },
+      "instances": 10,
+      "repetitions": 2,
+      "pilot_grid": {
+        "n": [
+          80,
+          120
+        ]
+      }
+    },
+    {
+      "name": "isd-mid",
+      "attacks": [
+        "sd-lee-brickell-p1",
+        "sd-lee-brickell-p2",
+        "sd-stern-p1",
+        "sd-stern-p2",
+        "sd-dumer-p1"
+      ],
+      "grid": {
+        "n": [
+          60,
+          100,
+          140,
           160,
           170,
           180,
@@ -67,7 +88,37 @@
           220
         ]
       },
-      "repetitions": 5,
+      "instances": 10,
+      "repetitions": 2,
+      "pilot_grid": {
+        "n": [
+          80,
+          120,
+          150
+        ]
+      }
+    },
+    {
+      "name": "isd-high",
+      "attacks": [
+        "sd-dumer-p2"
+      ],
+      "grid": {
+        "n": [
+          60,
+          100,
+          160,
+          200,
+          210,
+          220,
+          230,
+          240,
+          250,
+          260
+        ]
+      },
+      "instances": 10,
+      "repetitions": 2,
       "pilot_grid": {
         "n": [
           80,

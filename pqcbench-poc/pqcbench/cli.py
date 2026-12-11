@@ -163,9 +163,10 @@ def cmd_estimate(args) -> int:
                      stop_after_zero_sizes=int(config.get("stop_after_zero_sizes", 0)),
                      jobs=args.jobs)
     print(table.to_string(index=False, float_format=lambda v: f"{v:.2f}"))
-    by_group = table.groupby("group")[["hours_low", "hours_high"]].sum()
-    print(f"\nRazem przy --jobs {args.jobs}: {table['hours_low'].sum():.1f}–{table['hours_high'].sum():.1f} h "
-          f"(grupy uruchamiane po kolei; dolna granica liczy timeouty próby jako {pilot['timeout_s'].iloc[0]:g} s)")
+    by_group = table.groupby("group")[["hours_expected", "hours_upper"]].sum()
+    print(f"\nRazem przy --jobs {args.jobs}: oczekiwane {table['hours_expected'].sum():.1f} h, "
+          f"górne oszacowanie {table['hours_upper'].sum():.1f} h (grupy uruchamiane po kolei; "
+          f"górne oszacowanie liczy każde uruchomienie z rozmiarów poza próbą jako pełny limit)")
     print(by_group.to_string(float_format=lambda v: f"{v:.2f}"))
     return 0
 
