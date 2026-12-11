@@ -14,6 +14,7 @@ from pathlib import Path
 
 from pqcbench import core
 from pqcbench.config import groups_of, load_config
+from pqcbench.estimate import estimate
 from pqcbench.meta import write_meta
 from pqcbench.plots import full_report
 from pqcbench.results import RunWriter, plot, plot_resources, summarize
@@ -151,6 +152,24 @@ def cmd_run_config(args) -> int:
     return 0
 
 
+def cmd_estimate(args) -> int:
+    import pandas as pd
+
+    config = load_config(args.config)
+    groups = groups_of(config)
+    pilot = pd.read_csv(args.pilot_csv)
+    table = estimate(groups, pilot, pilot_timeout=float(pilot["timeout_s"].iloc[0]),
+                     abort_after_timeouts=int(config.get("abort_after_timeouts", 0)),
+                     stop_after_zero_sizes=int(config.get("stop_after_zero_sizes", 0)),
+                     jobs=args.jobs)
+    print(table.to_string(index=False, float_format=lambda v: f"{v:.2f}"))
+    by_group = table.groupby("group")[["hours_low", "hours_high"]].sum()
+    print(f"\nRazem przy --jobs {args.jobs}: {table['hours_low'].sum():.1f}–{table['hours_high'].sum():.1f} h "
+          f"(grupy uruchamiane po kolei; dolna granica liczy timeouty próby jako {pilot['timeout_s'].iloc[0]:g} s)")
+    print(by_group.to_string(float_format=lambda v: f"{v:.2f}"))
+    return 0
+
+
 def cmd_report(args) -> int:
     csvs = [Path(p) for p in args.runs_csv]
     cross = Path(args.out) if args.out else csvs[0].parent
@@ -197,6 +216,12 @@ def main(argv: list[str] | None = None) -> int:
     rc.add_argument("--timeout", type=float, help="nadpisuje plik [s]")
     rc.add_argument("--seed", type=int, help="nadpisuje plik")
     rc.set_defaults(func=cmd_run_config)
+
+    est = commands.add_parser("estimate", help="oszacuj czas pomiarów końcowych z przebiegu próbnego")
+    est.add_argument("config", help="np. experiments/lwe.json")
+    est.add_argument("pilot_csv", help="runs.csv z krótkiego przebiegu próbnego tej konfiguracji")
+    est.add_argument("--jobs", type=int, default=7, help="ile ataków naraz w pomiarze końcowym")
+    est.set_defaults(func=cmd_estimate)
 
     rep = commands.add_parser("report", help="podsumowanie i wykresy z istniejących runs.csv")
     rep.add_argument("runs_csv", nargs="+",

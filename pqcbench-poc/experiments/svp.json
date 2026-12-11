@@ -1,0 +1,84 @@
+{
+  "problem": "svp",
+  "description": "SVP na kratach q-arnych (q = 1021, k = n/2): LLL / BKZ / BKZ 2.0, enumeracja, sito Gaussa. lambda_1 liczy generator (cache).",
+  "instances": 10,
+  "repetitions": 10,
+  "timeout": 300,
+  "seed": 2025,
+  "abort_after_timeouts": 10,
+  "stop_after_zero_sizes": 1,
+  "pilot": {
+    "instances": 2,
+    "repetitions": 2,
+    "timeout": 30
+  },
+  "groups": [
+    {
+      "name": "reduction",
+      "attacks": [
+        "svp-lll",
+        "svp-bkz10",
+        "svp-bkz20",
+        "svp-bkz30",
+        "svp-bkz2-20",
+        "svp-bkz2-30"
+      ],
+      "grid": {
+        "n": [
+          18,
+          22,
+          26,
+          30,
+          34,
+          38,
+          42,
+          46,
+          50,
+          54,
+          58
+        ]
+      },
+      "pilot_grid": {
+        "n": [
+          22,
+          34,
+          46
+        ]
+      }
+    },
+    {
+      "name": "exact",
+      "attacks": [
+        "svp-enum",
+        "svp-enum-bkz20",
+        "svp-enum-pruned",
+        "svp-gauss-sieve"
+      ],
+      "grid": {
+        "n": [
+          26,
+          30,
+          34,
+          38,
+          42,
+          44,
+          46,
+          48,
+          50,
+          52,
+          54,
+          56,
+          58
+        ]
+      },
+      "repetitions": 2,
+      "pilot_grid": {
+        "n": [
+          26,
+          38,
+          46
+        ]
+      }
+    }
+  ]
+}

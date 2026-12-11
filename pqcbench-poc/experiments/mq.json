@@ -1,0 +1,129 @@
+{
+  "problem": "mq",
+  "description": "MQ nad GF(2), m = 2n (układ nadokreślony): przegląd, FES, XL, bazy Gröbnera, SAT.",
+  "instances": 10,
+  "repetitions": 10,
+  "timeout": 300,
+  "seed": 2025,
+  "abort_after_timeouts": 10,
+  "stop_after_zero_sizes": 1,
+  "pilot": {
+    "instances": 2,
+    "repetitions": 2,
+    "timeout": 30
+  },
+  "groups": [
+    {
+      "name": "search",
+      "attacks": [
+        "mq-bruteforce",
+        "mq-fes"
+      ],
+      "grid": {
+        "n": [
+          14,
+          18,
+          22,
+          24,
+          26,
+          28,
+          30,
+          32,
+          34,
+          36,
+          38,
+          40,
+          42,
+          44
+        ],
+        "mratio": [
+          200
+        ]
+      },
+      "repetitions": 2,
+      "pilot_grid": {
+        "n": [
+          16,
+          22,
+          28
+        ],
+        "mratio": [
+          200
+        ]
+      }
+    },
+    {
+      "name": "algebraic",
+      "attacks": [
+        "mq-xl",
+        "mq-groebner",
+        "mq-groebner-slimgb",
+        "mq-groebner-brial",
+        "mq-groebner-hybrid-g2"
+      ],
+      "grid": {
+        "n": [
+          10,
+          12,
+          14,
+          16,
+          18,
+          20,
+          22,
+          24,
+          26,
+          28,
+          30
+        ],
+        "mratio": [
+          200
+        ]
+      },
+      "repetitions": 2,
+      "pilot_grid": {
+        "n": [
+          12,
+          18,
+          24
+        ],
+        "mratio": [
+          200
+        ]
+      }
+    },
+    {
+      "name": "sat",
+      "attacks": [
+        "mq-sat-cms",
+        "mq-sat-cnf"
+      ],
+      "grid": {
+        "n": [
+          14,
+          18,
+          22,
+          26,
+          28,
+          30,
+          32,
+          34,
+          36
+        ],
+        "mratio": [
+          200
+        ]
+      },
+      "repetitions": 2,
+      "pilot_grid": {
+        "n": [
+          14,
+          22,
+          28
+        ],
+        "mratio": [
+          200
+        ]
+      }
+    }
+  ]
+}
