@@ -112,46 +112,20 @@ def summarize(runs_csv: str | Path) -> pd.DataFrame:
     return summary.join(stats, how="left")[columns].reset_index()
 
 
-# Kolory i znaczniki przypisane na stałe do kolejnych serii (paleta sprawdzona
-# pod kątem daltonizmu; serie odróżnia też kształt znacznika).
-SERIES_STYLE = [
-    ("#2a78d6", "o"),
-    ("#eb6834", "s"),
-    ("#1baf7a", "^"),
-    ("#eda100", "D"),
-    ("#e87ba4", "v"),
-    ("#008300", "P"),
-    ("#4a3aa7", "X"),
-    ("#e34948", "*"),
-]
-SURFACE = "#fcfcfb"
-TEXT = "#0b0b0b"
-TEXT_SECONDARY = "#52514e"
-GRID = "#e4e3df"
+from pqcbench import style as _style
+from pqcbench.style import GRID, SURFACE, TEXT, TEXT_SECONDARY
 
 
 def _series(summary: pd.DataFrame):
-    """(atak, styl linii, dane posortowane po rozmiarze) w stałej kolejności."""
-    for index, attack in enumerate(sorted(summary["attack"].unique())):
-        color, marker = SERIES_STYLE[index % len(SERIES_STYLE)]
+    """(atak, styl linii, dane posortowane po rozmiarze); kolor zależy od nazwy ataku."""
+    for attack in sorted(summary["attack"].unique()):
+        color, marker = _style.style_for(attack)
         style = dict(color=color, marker=marker, linewidth=2, markersize=8,
                      markeredgecolor=SURFACE, markeredgewidth=1.5, label=attack)
         yield attack, style, summary[summary["attack"] == attack].sort_values("size")
 
 
-#: angielskie nazwy jednostek licznika operacji (wykresy są po angielsku);
-#: jednostka spoza słownika trafia na wykres bez zmian
-OPS_UNIT_EN = {
-    "sprawdzeni kandydaci": "candidates checked",
-    "zamiany wektorów w LLL": "LLL swaps",
-    "węzły enumeracji w BKZ": "BKZ enumeration nodes",
-    "węzły enumeracji": "enumeration nodes",
-    "węzły enumeracji (z BKZ)": "enumeration nodes incl. BKZ",
-    "wielomiany w bazie Gröbnera": "Gröbner basis polynomials",
-    "iteracje ISD": "ISD iterations",
-    "klauzule w instancji SAT": "clauses in the SAT instance",
-    "przebadane zgadnięcia": "guesses tried",
-}
+OPS_UNIT_EN = _style.OPS_UNIT_EN
 
 X_LABEL = "instance size (n)"
 
@@ -222,7 +196,8 @@ def plot(summary: pd.DataFrame, path: str | Path) -> None:
         axes[2].axhline(1.0, color=TEXT_SECONDARY, linewidth=1, linestyle="--")
 
     _style_axes(axes)
-    figure.savefig(path, dpi=150, facecolor=SURFACE)
+    figure.savefig(path, dpi=200, facecolor=SURFACE)
+    figure.savefig(Path(path).with_suffix(".svg"), facecolor=SURFACE)
     plt.close(figure)
 
 
@@ -252,5 +227,6 @@ def plot_resources(summary: pd.DataFrame, path: str | Path) -> None:
            "mean operation count", log=True)
 
     _style_axes((ax_cpu, ax_mem, ax_ops))
-    figure.savefig(path, dpi=150, facecolor=SURFACE)
+    figure.savefig(path, dpi=200, facecolor=SURFACE)
+    figure.savefig(Path(path).with_suffix(".svg"), facecolor=SURFACE)
     plt.close(figure)

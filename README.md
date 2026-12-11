@@ -1,8 +1,11 @@
 # README — pqcbench
 
 ## Co to jest
-PoC do benchmarkowania ataków na LWE (post-kwantowa krypto). Ma 3 metody,
-testy i wykresy.
+Benchmark metod kryptoanalizy postkwantowej: cztery rodziny problemów (LWE, SVP,
+SD, MQ), kilkanaście metod ataku, testy, wykresy porównawcze i konfiguracje
+pomiarów w chmurze. Kod i pełna dokumentacja (lista metod, pomiary końcowe,
+wykresy) są w [`pqcbench-poc/README.md`](pqcbench-poc/README.md); poniżej
+szybki start.
 
 ## Jak odpalić
 
@@ -15,7 +18,10 @@ testy i wykresy.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+cd pqcbench-poc
 pip install -r requirements.txt
+# opcjonalnie (SD: Prange/Lee–Brickell, MQ: Gröbner, SAT):
+pip install -r requirements-sage.txt -r requirements-sat.txt
 ```
 
 4. Sprawdzenie, czy działa:
@@ -24,7 +30,8 @@ pip install -r requirements.txt
 python -m pytest -v
 ```
 
-Ma wyjść: `16 passed`.
+Wszystko ma przejść (testy metod wymagających SageMath / pycryptosat są pomijane,
+gdy biblioteki brak).
 
 5. Przykład:
 

@@ -1,0 +1,131 @@
+{
+  "problem": "sd",
+  "description": "Dekodowanie syndromu (k = n/2, t z granicy Gilberta–Varshamova): przegląd, Prange, Lee–Brickell, Stern, Dumer.",
+  "instances": 10,
+  "repetitions": 10,
+  "timeout": 300,
+  "seed": 2025,
+  "abort_after_timeouts": 10,
+  "stop_after_zero_sizes": 1,
+  "pilot": {
+    "instances": 2,
+    "repetitions": 2,
+    "timeout": 30
+  },
+  "groups": [
+    {
+      "name": "bruteforce",
+      "attacks": [
+        "sd-bruteforce"
+      ],
+      "grid": {
+        "n": [
+          20,
+          30,
+          40,
+          50,
+          55,
+          60,
+          65,
+          70
+        ]
+      },
+      "repetitions": 2,
+      "pilot_grid": {
+        "n": [
+          30,
+          50
+        ]
+      }
+    },
+    {
+      "name": "isd-prange",
+      "attacks": [
+        "sd-prange"
+      ],
+      "grid": {
+        "n": [
+          60,
+          80,
+          100,
+          110,
+          120,
+          130,
+          140,
+          150,
+          160
+        ]
+      },
+      "instances": 10,
+      "repetitions": 2,
+      "pilot_grid": {
+        "n": [
+          80,
+          120
+        ]
+      }
+    },
+    {
+      "name": "isd-mid",
+      "attacks": [
+        "sd-lee-brickell-p1",
+        "sd-lee-brickell-p2",
+        "sd-stern-p1",
+        "sd-stern-p2",
+        "sd-dumer-p1"
+      ],
+      "grid": {
+        "n": [
+          60,
+          100,
+          140,
+          160,
+          170,
+          180,
+          190,
+          200,
+          210,
+          220
+        ]
+      },
+      "instances": 10,
+      "repetitions": 2,
+      "pilot_grid": {
+        "n": [
+          80,
+          120,
+          150
+        ]
+      }
+    },
+    {
+      "name": "isd-high",
+      "attacks": [
+        "sd-dumer-p2"
+      ],
+      "grid": {
+        "n": [
+          60,
+          100,
+          160,
+          200,
+          210,
+          220,
+          230,
+          240,
+          250,
+          260
+        ]
+      },
+      "instances": 10,
+      "repetitions": 2,
+      "pilot_grid": {
+        "n": [
+          80,
+          120,
+          150
+        ]
+      }
+    }
+  ]
+}
