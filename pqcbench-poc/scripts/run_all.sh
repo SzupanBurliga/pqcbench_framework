@@ -3,19 +3,22 @@
 #
 #   scripts/run_all.sh                 # wszystkie 4 rodziny (lwe svp sd mq)
 #   scripts/run_all.sh sd mq           # tylko wybrane rodziny
-#   JOBS=3 OUT=wyniki_final scripts/run_all.sh
+#   JOBS=3 OUT=/inna/sciezka scripts/run_all.sh
 #   PILOT=1 OUT=/tmp/pilot scripts/run_all.sh lwe   # krótki przebieg próbny
 #
+# Wyniki: wyniki/lwe, wyniki/svp, wyniki/sd, wyniki/mq i wyniki/porownanie (wykresy
+# między rodzinami). Skrypt sam przechodzi do katalogu pqcbench-poc/.
+#
 # Do uruchomienia w tle:  nohup scripts/run_all.sh > /dev/null 2>&1 &
-# Log: $OUT/run_all.log. Przerwany pomiar wznawia to samo polecenie (runs.csv
+# Log: wyniki/run_all.log (czyli $OUT/run_all.log). Przerwany pomiar wznawia to samo polecenie (runs.csv
 # jest dopisywany, gotowe uruchomienia są pomijane).
 #
-# Zmienne: OUT (katalog wyników, domyślnie wyniki_final), JOBS (ile ataków naraz,
+# Zmienne: OUT (katalog wyników, domyślnie wyniki), JOBS (ile ataków naraz,
 # domyślnie liczba rdzeni fizycznych - 1), PILOT=1 (tryb próbny), PYTHON.
 set -u
 cd "$(dirname "$0")/.."
 
-OUT="${OUT:-wyniki_final}"
+OUT="${OUT:-wyniki}"
 PYTHON="${PYTHON:-python}"
 if [ -z "${JOBS:-}" ]; then
   physical=$(lscpu -p=Core,Socket 2>/dev/null | grep -v '^#' | sort -u | wc -l)

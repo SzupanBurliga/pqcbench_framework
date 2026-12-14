@@ -1,5 +1,10 @@
 __pycache__/
 .pytest_cache/
 .venv/
-results/
 *.egg-info/
+results/
+# stare nazwy katalogów z wynikami
+wyniki_*/
+# lokalne przebiegi: tryb interaktywny i próbne
+wyniki/interaktywne/
+wyniki/pilot*/

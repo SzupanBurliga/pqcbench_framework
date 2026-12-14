@@ -9,7 +9,7 @@ Sterowanie:
                     Enter zatwierdza
   parametry         wpisz wartość i Enter (sam Enter = wartość domyślna)
 
-Wyniki trafiają do `wyniki_interaktywne/<rodzina>_<data-godzina>/`
+Wyniki trafiają do `wyniki/interaktywne/<rodzina>_<data-godzina>/`
 (runs.csv, summary.csv, plot.png, resources.png, figures/, summary_all.md).
 """
 
@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 from pqcbench import core
+from pqcbench.paths import interactive_root
 from pqcbench.results import RunWriter
 from pqcbench.runner import run_experiment
 
@@ -37,7 +38,7 @@ FAMILY_DESCRIPTION = {
     "sd": "Dekodowanie syndromu: ISD (Prange, Lee–Brickell, Stern, Dumer)",
     "svp": "Najkrótszy wektor kraty: LLL, BKZ, enumeracja, sito",
 }
-OUT_ROOT = Path(__file__).resolve().parent.parent / "wyniki_interaktywne"
+OUT_ROOT = interactive_root()
 #: klawisze przełączające metody (bez a, n, q: mają osobne znaczenie)
 TOGGLE_KEYS = "1234567890bcdefghijklmoprstuvwxyz"
 

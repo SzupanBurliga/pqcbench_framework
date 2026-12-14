@@ -113,3 +113,23 @@ def test_run_config_end_to_end_and_resume(tmp_path, capsys):
     assert (out / "meta.json").exists() and (out / "summary.csv").exists()
     cli.main(["run-config", str(path), "--out", str(out)])
     assert len(pd.read_csv(out / "runs.csv")) == 3            # wznowienie niczego nie dubluje
+
+
+def test_default_out_is_wyniki_problem(tmp_path, monkeypatch):
+    """Bez --out wynik ląduje w wyniki/<problem> (baza podmieniona na katalog tymczasowy)."""
+    from pqcbench import paths
+    monkeypatch.setattr(paths, "WYNIKI_DIR", tmp_path / "wyniki")
+    assert cli.main(["run", "--problem", "lwe", "--grid", "n=6", "--attacks", "lwe-bruteforce",
+                     "--instances", "1", "--repetitions", "1"]) == 0
+    assert (tmp_path / "wyniki" / "lwe" / "runs.csv").exists()
+    assert (tmp_path / "wyniki" / "lwe" / "meta.json").exists()
+
+
+def test_default_paths_are_relative_to_project_not_cwd(tmp_path, monkeypatch):
+    from pqcbench import paths
+    monkeypatch.chdir(tmp_path)
+    assert paths.default_out("sd").parts[-2:] == ("wyniki", "sd")
+    assert paths.WYNIKI_DIR.parent == paths.PROJECT_DIR
+    assert (paths.PROJECT_DIR / "pqcbench").is_dir()
+    assert paths.comparison_out().name == "porownanie"
+    assert paths.interactive_root().parts[-2:] == ("wyniki", "interaktywne")
