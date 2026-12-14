@@ -13,33 +13,38 @@ szybki start.
    Windowsie. `wsl --install` w PowerShellu jako admin, restart, dalej
    pracujesz w WSL.
    Mac/Linux — bez problemu
-3. (WSL/Linux/Mac):
+2. (WSL/Linux/Mac):
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 cd pqcbench-poc
 pip install -r requirements.txt
-# opcjonalnie (SD: Prange/Lee–Brickell, MQ: Gröbner, SAT):
+# OBOWIĄZKOWE do pomiarów końcowych (SD: Prange/Lee–Brickell, MQ: Gröbner, SAT):
 pip install -r requirements-sage.txt -r requirements-sat.txt
 ```
 
-4. Sprawdzenie, czy działa:
+3. Sprawdzenie, czy działa:
 
 ```bash
 python -m pytest -v
 ```
 
-Wszystko ma przejść (testy metod wymagających SageMath / pycryptosat są pomijane,
-gdy biblioteki brak).
+Wszystko ma przejść. Instalacja `requirements-sage.txt` i `requirements-sat.txt` jest
+**obowiązkowa** do pomiarów końcowych: bez niej nie działają sd-prange, sd-lee-brickell-*,
+mq-groebner*, mq-sat-*, a `run-config` dla SD i MQ się nie uruchomi (testy tych metod
+są wtedy tylko pomijane). Przed pomiarami sprawdź `python -m pqcbench list`:
+nic nie może być „niedostępne".
 
-5. Przykład:
+4. Przykład:
 
 ```bash
-python -m pqcbench run --problem lwe --grid n=6,8,10,12,14 --out results
+python -m pqcbench run --problem lwe --grid n=6,8,10,12,14 --out wyniki/pilot_lwe
 ```
 
-Wyniki w `results/` (`runs.csv`, `summary.csv`, `plot.png`).
+Wyniki w `wyniki/pilot_lwe/` (`runs.csv`, `summary.csv`, `plot.png`). Bez `--out` trafiają do
+`wyniki/lwe` (polecenia uruchamiaj z `pqcbench-poc/`; układ katalogu `wyniki/` opisuje
+[`pqcbench-poc/README.md`](pqcbench-poc/README.md)). Historia zmian: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Każda następna sesja
 
