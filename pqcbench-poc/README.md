@@ -77,12 +77,51 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Ataki ISD na dekodowanie syndromu wymagają SageMath. Wystarczy wersja z pip
-(z pełną instalacją Sage też powinny działać, ale tego nie testowaliśmy):
+Dla pomiarów końcowych **obowiązkowa** jest też instalacja SageMatha z pip
+(`requirements-sage.txt`) i CryptoMiniSata (`requirements-sat.txt`). Bez nich nie działają
+`sd-prange`, `sd-lee-brickell-*`, `mq-groebner*` i `mq-sat-*`, a `run-config` dla SD i MQ
+się nie uruchomi (metody są wtedy „niedostępne"). Z pełną instalacją Sage też powinno
+działać, ale tego nie testowaliśmy.
 
 ```bash
-pip install -r requirements-sage.txt
+pip install -r requirements-sage.txt -r requirements-sat.txt
+python -m pqcbench list      # przed pomiarami: nic nie może być „niedostępne"
 ```
+
+Wszystkie polecenia uruchamia się z katalogu `pqcbench-poc/`. Domyślne ścieżki wyników
+liczone są względem tego katalogu (nie bieżącego), więc nie trzeba pamiętać o `--out`.
+
+## Wyniki: układ katalogu `wyniki/`
+
+```
+wyniki/
+  lwe/          # python -m pqcbench run-config experiments/lwe.json
+  svp/
+  sd/
+  mq/
+  porownanie/   # report z kilku rodzin (wykresy LWE vs SVP, summary_all)
+  interaktywne/ # tryb interaktywny (nie trafia do repo)
+  run_all.log   # log scripts/run_all.sh
+```
+
+- `run` i `run-config` bez `--out` zapisują do `wyniki/<problem>` (np. `wyniki/lwe`);
+  `--out` nadpisuje domyślną ścieżkę.
+- `report` z kilku plików `runs.csv` bez `--out` zapisuje do `wyniki/porownanie`.
+- Wyniki końcowe (`wyniki/lwe`, `svp`, `sd`, `mq`, `porownanie`) mają trafić do repo.
+  Ignorowane przez git: `wyniki/interaktywne/`, `wyniki/pilot*/`, `results/` i stare
+  nazwy `wyniki_*/`. Do prób i eksperymentów używaj `--out wyniki/pilot_<nazwa>`, żeby nie
+  mieszać ich z wynikami końcowymi.
+- **Wyniki wstępne** (prezentacja częściowa 7.12 i raport postępów; pomiary na kodzie sprzed
+  zamrożenia) są w historii repo pod tagiem `wyniki-wstepne`
+  (`git checkout wyniki-wstepne`, katalogi `wyniki_7xii`, `wyniki_v2`, `wyniki_svp`,
+  `wyniki_sd`, `wyniki_mq_5x5`; przechodzą przez `python -m pqcbench report`).
+
+## Wersja i zamrożenie kodu
+
+- Pomiary końcowe robimy na tagu `v1.0`.
+- Commit zapisuje się w `meta.json` każdego pomiaru (razem z informacją, czy drzewo było brudne).
+- Po zamrożeniu do `main` wchodzą tylko poprawki błędów, przez PR; każda podbija wersję
+  do `v1.0.x` (`pyproject.toml`, `pqcbench/__init__.py`) z krótkim opisem w [`CHANGELOG.md`](../CHANGELOG.md).
 
 ## Jak przetestować
 
@@ -124,10 +163,10 @@ Jak tego używać:
 4. Na ekranie widać postęp (`[12/40] lwe-primal-lll n=20 ... sukces`), a na koniec
    ścieżkę do wyników. Ctrl-C przerywa w dowolnym momencie.
 
-Wyniki trafiają do `wyniki_interaktywne/<rodzina>_<data>/`:
+Wyniki trafiają do `wyniki/interaktywne/<rodzina>_<data>/`:
 `runs.csv`, `summary.csv`, `plot.png`, `resources.png`, `figures/` (skuteczność, czas,
 pamięć, progi 50%, operacje) i `summary_all.md`. Folder otworzysz w WSL poleceniem
-`explorer.exe wyniki_interaktywne`. Metody z SageMath / pycryptosat są w menu tylko
+`explorer.exe wyniki/interaktywne`. Metody z SageMath / pycryptosat są w menu tylko
 po zainstalowaniu tych bibliotek (`pip install -r requirements-sage.txt -r requirements-sat.txt`).
 Kolory wyłącza zmienna `NO_COLOR=1`.
 
@@ -136,7 +175,7 @@ Kolory wyłącza zmienna `NO_COLOR=1`.
 Wszystkie metody LWE na małych instancjach (`--instances 2`, `--repetitions 5`, limit 30 s):
 
 ```bash
-python -m pqcbench run --problem lwe --grid n=6,8,10,12,14 --out results
+python -m pqcbench run --problem lwe --grid n=6,8,10,12,14 --out wyniki/pilot_lwe
 ```
 
 ### 4. Eksperyment na większych instancjach (ok. 2 minuty)
@@ -145,12 +184,12 @@ Tylko metody kratowe; wyniki dopisują się do tego samego pliku:
 
 ```bash
 python -m pqcbench run --problem lwe --grid n=20,30,40,50,60 \
-    --attacks lwe-primal-lll lwe-primal-bkz20 --timeout 60 --out results
+    --attacks lwe-primal-lll lwe-primal-bkz20 --timeout 60 --out wyniki/pilot_lwe
 ```
 
 ### 5. Wyniki
 
-W katalogu `results/` powstają m.in. trzy pliki (oraz `meta.json` i podkatalog `figures/`, zob. [Wykresy i raport](#wykresy-i-raport)):
+W katalogu wyników (`wyniki/pilot_lwe/`, a bez `--out` `wyniki/lwe/`) powstają m.in. trzy pliki (oraz `meta.json` i podkatalog `figures/`, zob. [Wykresy i raport](#wykresy-i-raport)):
 
 - `runs.csv`: jeden wiersz na każde uruchomienie ataku
 - `summary.csv`: statystyki dla każdej pary (atak, rozmiar)
@@ -162,7 +201,7 @@ W katalogu `results/` powstają m.in. trzy pliki (oraz `meta.json` i podkatalog 
 Podsumowanie i wykres można odtworzyć z istniejących danych:
 
 ```bash
-python -m pqcbench report results/runs.csv
+python -m pqcbench report wyniki/pilot_lwe/runs.csv
 ```
 
 Gotowe wyniki z uruchomienia referencyjnego są w `example_results/`.
@@ -173,8 +212,9 @@ Gotowe wyniki z uruchomienia referencyjnego są w `example_results/`.
 - LLL odzyskuje sekret do `n = 30`, przy `n = 40` tylko czasami, od `n = 50` wcale.
 - BKZ z blokiem 20 działa do `n = 40-50` i przestaje przy `n = 60`.
 
-### Wyniki LWE (`wyniki_7xii/`)
+### Wyniki wstępne LWE (prezentacja 7.12)
 
+Pomiar na kodzie sprzed zamrożenia; surowe dane i wykresy są pod tagiem `wyniki-wstepne` (`wyniki_7xii/`).
 5 instancji × 5 powtórzeń na rozmiar, limit 60 s, q = 97, η = 2, m = 2n.
 W komórce: mediana czasu zegarowego · skuteczność.
 
@@ -186,9 +226,6 @@ W komórce: mediana czasu zegarowego · skuteczność.
 | 60 | 1.1 s · 0% | 3.0 s · 0% | 4.4 s · 8% | 8.4 s · 20% |
 
 `lwe-bruteforce` sprawdzono tylko do n = 16 (mediana 20 s, 100% skuteczności).
-
-![LWE: czas i skuteczność](wyniki_7xii/plot.png)
-![LWE: zużycie zasobów](wyniki_7xii/resources.png)
 
 ## Opcje polecenia `run`
 
@@ -205,14 +242,14 @@ powtórzenie, ziarno) są pomijane.
 | `--repetitions` | liczba powtórzeń na instancję (każde z inną kolejnością danych) | 5 |
 | `--timeout` | limit czasu jednego uruchomienia w sekundach | 30 |
 | `--seed` | ziarno eksperymentu | 1 |
-| `--out` | katalog na wyniki | `results` |
+| `--out` | katalog na wyniki | `wyniki/<problem>` |
 | `--jobs` | ile ataków naraz (osobne procesy; czasy mogą być zawyżone) | 1 |
 | `--no-resume` | nie pomijaj uruchomień, które już są w `runs.csv` | wznawia |
 
 Parametry LWE: `n` (wymiar sekretu), `m` (liczba próbek, domyślnie `2n`),
 `q` (moduł, domyślnie 97), `eta` (ograniczenie błędu, domyślnie 2).
 
-Osobno: `python -m pqcbench run-config experiments/<rodzina>.json --out <katalog> [--jobs N] [--pilot]`
+Osobno: `python -m pqcbench run-config experiments/<rodzina>.json [--out <katalog>] [--jobs N] [--pilot]`
 (zob. [Pomiary końcowe](#pomiary-końcowe-w-chmurze)).
 
 ## Kolumny w `runs.csv`
@@ -240,7 +277,7 @@ algebraiczne, ISD) mają 2–3 powtórzenia, żeby zmieścić się w czasie (lic
 zostaje 10, to ona daje niezależne próbki).
 
 ```bash
-python -m pqcbench run-config experiments/lwe.json --out wyniki_final/lwe --jobs 3
+python -m pqcbench run-config experiments/lwe.json --jobs 3                # -> wyniki/lwe
 ```
 
 ### Instalacja na czystym Ubuntu (22.04 / 24.04)
@@ -250,7 +287,7 @@ sudo apt update && sudo apt install -y git python3 python3-venv python3-dev buil
 git clone https://github.com/SzupanBurliga/pqcbench_framework.git
 cd pqcbench_framework/pqcbench-poc
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt -r requirements-sage.txt -r requirements-sat.txt
+pip install -r requirements.txt -r requirements-sage.txt -r requirements-sat.txt   # sage i sat: obowiązkowe
 python -m pytest -q                       # ok. 1 minuty, wszystko ma przejść
 python -m pqcbench list                   # sprawdź, że nic nie jest "niedostępne"
 ```
@@ -271,16 +308,16 @@ nohup scripts/run_all.sh > /dev/null 2>&1 &
 ```
 
 `scripts/run_all.sh` uruchamia rodziny po kolei (`lwe svp sd mq`), zapisuje wyniki
-w `wyniki_final/<rodzina>/` (zmienna `OUT`), log w `wyniki_final/run_all.log`,
-a na końcu robi raport porównawczy w `wyniki_final/porownanie/`.
+w `wyniki/<rodzina>/` (zmienna `OUT`, domyślnie `wyniki`), log w `wyniki/run_all.log`,
+a na końcu robi raport porównawczy w `wyniki/porownanie/`.
 `JOBS` ustawia liczbę równoległych ataków (domyślnie rdzenie fizyczne − 1).
 
 **Postęp:**
 
 ```bash
-tail -f wyniki_final/run_all.log                    # bieżące uruchomienia
-wc -l wyniki_final/*/runs.csv                       # liczba zakończonych uruchomień
-python -m pqcbench report wyniki_final/lwe/runs.csv # wykresy z tego, co już jest
+tail -f wyniki/run_all.log                    # bieżące uruchomienia
+wc -l wyniki/*/runs.csv                       # liczba zakończonych uruchomień
+python -m pqcbench report wyniki/lwe/runs.csv # wykresy z tego, co już jest
 ```
 
 **Wznowienie po przerwaniu** (restart maszyny, `kill`, przekroczony czas): uruchom
@@ -359,8 +396,8 @@ Uwagi:
 ## Wykresy i raport
 
 ```bash
-python -m pqcbench report wyniki_final/lwe/runs.csv                    # jedna rodzina
-python -m pqcbench report wyniki_final/{lwe,svp,sd,mq}/runs.csv --out wyniki_final/porownanie
+python -m pqcbench report wyniki/lwe/runs.csv                    # jedna rodzina
+python -m pqcbench report wyniki/{lwe,svp,sd,mq}/runs.csv                  # -> wyniki/porownanie
 ```
 
 `report` zapisuje obok każdego `runs.csv` stare `summary.csv`, `plot.png`
@@ -392,9 +429,9 @@ Kolor i znacznik zależą od nazwy algorytmu (`pqcbench/style.py`, paleta
 Okabe–Ito przyjazna daltonistom), więc np. BKZ-20 ma ten sam kolor w LWE i SVP,
 a `sd-stern-p2` na każdym wykresie.
 
-Wyniki zebrane wcześniej (`wyniki_7xii`, `wyniki_svp`, `wyniki_sd`, `wyniki_mq_5x5`)
-przechodzą przez `report` bez zmian. Wykresy `plot.png` z `wyniki_sd/` to wciąż
-ręczna wersja ze strzałkami „> 60 s"; `report` ją nadpisze.
+Wyniki wstępne (tag `wyniki-wstepne`: `wyniki_7xii`, `wyniki_svp`, `wyniki_sd`,
+`wyniki_mq_5x5`) przechodzą przez `report` bez zmian. Wykresy `plot.png` z `wyniki_sd/`
+to tam wciąż ręczna wersja ze strzałkami „> 60 s"; `report` ją nadpisze.
 
 ## Jak dodać nową metodę
 
@@ -435,11 +472,13 @@ pqcbench/
   config.py      pliki konfiguracji pomiarów (experiments/*.json)
   estimate.py    szacowanie czasu pomiarów z przebiegu próbnego
   meta.py        meta.json: maszyna, biblioteki, commit, parametry
+  paths.py       domyślne ścieżki wyników (wyniki/...)
   cli.py         polecenia list / run / run-config / estimate / report
   problems/      lwe.py, mq.py, sd.py, svp.py
   attacks/       lwe_*.py, mq_*.py, sd_*.py, svp_*.py (jeden plik na metodę lub grupę wariantów)
   data/          strategie przycinania BKZ 2.0 (kopia z fplll)
 experiments/     konfiguracje pomiarów końcowych (lwe/svp/sd/mq.json)
+wyniki/          wyniki pomiarów (lwe, svp, sd, mq, porownanie, interaktywne)
 scripts/         run_all.sh: wszystkie rodziny po kolei, log, wznawianie
 tests/           testy pytest
 ```
@@ -490,17 +529,17 @@ B = [ q*I_k   0       ]     k = n/2, q = 1021, A losowa (n-k) x k mod q
 ```bash
 python -m pqcbench run --problem svp --grid n=10,14,18,22,26,30,34,38,42,46,50,54 \
     --instances 5 --repetitions 5 --timeout 60 \
-    --attacks svp-lll svp-bkz10 svp-bkz20 svp-bkz30 svp-enum-bkz20 svp-enum-pruned --out wyniki_svp
+    --attacks svp-lll svp-bkz10 svp-bkz20 svp-bkz30 svp-enum-bkz20 svp-enum-pruned --out wyniki/pilot_svp
 python -m pqcbench run --problem svp --grid n=10,14,18,22,26,30,34,38,42,46 \
-    --instances 5 --repetitions 5 --timeout 60 --attacks svp-enum --out wyniki_svp
+    --instances 5 --repetitions 5 --timeout 60 --attacks svp-enum --out wyniki/pilot_svp
 python -m pqcbench run --problem svp --grid n=50 \
-    --instances 5 --repetitions 1 --timeout 60 --attacks svp-enum --out wyniki_svp
+    --instances 5 --repetitions 1 --timeout 60 --attacks svp-enum --out wyniki/pilot_svp
 ```
 
 `svp-enum` przy n = 50 przekracza limit 60 s, więc tam robimy tylko 5
 uruchomień (po jednym na instancję), żeby udokumentować timeouty.
 
-### Wyniki (`wyniki_svp/`)
+### Wyniki wstępne (`wyniki_svp/` pod tagiem `wyniki-wstepne`)
 
 5 instancji × 5 powtórzeń na rozmiar (2055 uruchomień), limit 60 s, jeden
 komputer (WSL2, Ubuntu 20.04, Python 3.12, fpylll 0.6.4). W każdej komórce:
@@ -515,9 +554,6 @@ mediana czasu zegarowego · skuteczność (odsetek uruchomień z ‖v‖ = λ₁
 | 46 | 61 ms · 4% | 103 ms · 24% | 123 ms · 52% | 250 ms · 64% | 126 ms · 84% | 437 ms · 100% | 16.5 s · 96% |
 | 50 | 91 ms · 0% | 143 ms · 4% | 174 ms · 28% | 349 ms · 56% | 181 ms · 72% | 4.2 s · 100% | timeout · 0% |
 | 54 | 122 ms · 0% | 181 ms · 0% | 218 ms · 8% | 419 ms · 20% | 226 ms · 56% | 37.0 s · 96% | nie uruchamiano |
-
-![SVP: czas, skuteczność i jakość](wyniki_svp/plot.png)
-![SVP: zużycie zasobów](wyniki_svp/resources.png)
 
 Wnioski:
 
@@ -596,16 +632,16 @@ się w 60 s**, inaczej niż w LWE i SVP, gdzie LLL i BKZ mogą zwrócić zły wy
 run="python -m pqcbench run --problem sd --instances 5 --repetitions 5 --timeout 60"
 # po kolei
 $run --grid n=20,30,40,50,60,70,80,90,100,110,120,130,140,150 \
-    --attacks sd-lee-brickell-p1 sd-lee-brickell-p2 --out wyniki_sd
-$run --grid n=20,30,40,50,60,70,80,90,100,110,120 --attacks sd-prange --out wyniki_sd
-$run --grid n=20,30,40,50,60 --attacks sd-bruteforce --out wyniki_sd
-# równolegle, w trzech procesach; wiersze runs.csv dołączone potem do wyniki_sd
-$run --grid n=130,140,150,160 --attacks sd-prange --out results/ext_sd-prange &
-$run --grid n=160,170,180,190 --attacks sd-lee-brickell-p1 --out results/ext_sd-lee-brickell-p1 &
-$run --grid n=160,170,180,190 --attacks sd-lee-brickell-p2 --out results/ext_sd-lee-brickell-p2 &
+    --attacks sd-lee-brickell-p1 sd-lee-brickell-p2 --out wyniki/pilot_sd
+$run --grid n=20,30,40,50,60,70,80,90,100,110,120 --attacks sd-prange --out wyniki/pilot_sd
+$run --grid n=20,30,40,50,60 --attacks sd-bruteforce --out wyniki/pilot_sd
+# równolegle, w trzech procesach; wiersze runs.csv dołączone potem do wyniki/pilot_sd
+$run --grid n=130,140,150,160 --attacks sd-prange --out wyniki/pilot_ext_sd-prange &
+$run --grid n=160,170,180,190 --attacks sd-lee-brickell-p1 --out wyniki/pilot_ext_sd-lee-brickell-p1 &
+$run --grid n=160,170,180,190 --attacks sd-lee-brickell-p2 --out wyniki/pilot_ext_sd-lee-brickell-p2 &
 ```
 
-### Wyniki (`wyniki_sd/`)
+### Wyniki wstępne (`wyniki_sd/` pod tagiem `wyniki-wstepne`)
 
 5 instancji × 5 powtórzeń na rozmiar (1400 uruchomień: 1271 sukcesów,
 129 timeoutów, 0 błędów), limit 60 s, jeden komputer (Ryzen 5 7600, WSL2,
@@ -627,9 +663,6 @@ zegarowego · skuteczność. Gwiazdka oznacza pomiar równoległy.
 | 170 | – | – | 33.9 s · 76% * | 19.5 s · 84% * |
 | 180 | – | – | > 60 s · 40% * | 45.9 s · 60% * |
 | 190 | – | – | > 60 s · 28% * | > 60 s · 44% * |
-
-![SD: czas i skuteczność](wyniki_sd/plot.png)
-![SD: zużycie zasobów](wyniki_sd/resources.png)
 
 > **Uwaga: duże n mierzono równolegle.** Prange od n = 130 i Lee–Brickell od
 > n = 160 działały w trzech procesach naraz (gwiazdki w tabeli).
@@ -658,7 +691,7 @@ Wnioski:
   jako „ponad 60 s”, więc gdy nie powiedzie się ponad połowa prób, wiadomo tylko,
   że mediana > 60 s (strzałki na wykresie). `pqcbench report` liczy medianę z samych
   zakończonych prób, co dla dużych n zaniża czas; tak policzony jest `summary.csv`.
-  Wykresy w `wyniki_sd/` powstały osobnym skryptem, a ponowne `pqcbench report`
+  Wykresy w `wyniki_sd/` (w tagu) powstały osobnym skryptem, a ponowne `pqcbench report`
   na tym katalogu je nadpisze.
 - **Krzywe nie są gładkie**: t jest całkowite i rośnie skokami (między n = 100
   a n = 110 z 11 na 13), a instancji jest tylko 5 na rozmiar. Część z nich ma kilka

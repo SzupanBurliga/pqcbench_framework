@@ -105,11 +105,8 @@ def test_report_command_on_old_results(tmp_path):
     """Stare wyniki (bez nowych kolumn i metod) nadal przechodzą przez `report`."""
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
-    source = root / "wyniki_svp" / "runs.csv"
-    if not source.exists():
-        pytest.skip("brak katalogu wyniki_svp")
+    source = root / "tests" / "data" / "svp_old_runs.csv"
     runs = pd.read_csv(source)
-    runs = runs[runs["size"].isin([10, 14, 18])]
     (tmp_path / "svp").mkdir()
     runs.to_csv(tmp_path / "svp" / "runs.csv", index=False)
     assert cli.main(["report", str(tmp_path / "svp" / "runs.csv")]) == 0

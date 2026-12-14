@@ -2,9 +2,12 @@
 
   python -m pqcbench list
   python -m pqcbench run --problem lwe --grid n=6,8,10 --attacks lwe-bruteforce
-  python -m pqcbench run-config experiments/lwe.json --out wyniki_lwe --jobs 4
-  python -m pqcbench report results/runs.csv
-  python -m pqcbench report wyniki_lwe/runs.csv wyniki_svp/runs.csv --out porownanie
+  python -m pqcbench run-config experiments/lwe.json --jobs 4      # -> wyniki/lwe
+  python -m pqcbench report wyniki/lwe/runs.csv                    # wykresy obok runs.csv
+  python -m pqcbench report wyniki/lwe/runs.csv wyniki/svp/runs.csv  # -> wyniki/porownanie
+
+Bez --out wyniki trafiają do wyniki/<problem> w katalogu pqcbench-poc/
+(niezależnie od bieżącego katalogu).
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from pqcbench import core
 from pqcbench.config import groups_of, load_config
 from pqcbench.estimate import estimate
 from pqcbench.meta import write_meta
+from pqcbench.paths import comparison_out, default_out
 from pqcbench.plots import full_report
 from pqcbench.results import RunWriter, plot, plot_resources, summarize
 from pqcbench.runner import load_done, run_experiment
@@ -82,7 +86,7 @@ def cmd_run(args) -> int:
     attacks = args.attacks or sorted(
         name for name, attack in core.ATTACKS.items() if attack.problem == args.problem
     )
-    out = Path(args.out)
+    out = Path(args.out) if args.out else default_out(args.problem)
     runs_csv = out / "runs.csv"
     writer = RunWriter(runs_csv)
     grid = parse_grid(args.grid)
@@ -120,7 +124,7 @@ def cmd_run_config(args) -> int:
         raise SystemExit(f"Ataki niedostępne w tym środowisku: {sorted(unknown)} "
                          f"(zob. `python -m pqcbench list`)")
 
-    out = Path(args.out)
+    out = Path(args.out) if args.out else default_out(config["problem"])
     runs_csv = out / "runs.csv"
     writer = RunWriter(runs_csv)
     seed = int(args.seed if args.seed is not None else config.get("seed", 2025))
@@ -180,7 +184,10 @@ def cmd_interactive(_args) -> int:
 
 def cmd_report(args) -> int:
     csvs = [Path(p) for p in args.runs_csv]
-    cross = Path(args.out) if args.out else csvs[0].parent
+    if args.out:
+        cross = Path(args.out)
+    else:
+        cross = comparison_out() if len(csvs) > 1 else csvs[0].parent
     for csv_path in csvs:
         report(csv_path, extra_figures=False)
     paths = full_report(csvs, cross)
@@ -206,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--repetitions", type=int, default=5, help="liczba powtórzeń na instancję")
     run.add_argument("--timeout", type=float, default=30.0, help="limit czasu jednego uruchomienia [s]")
     run.add_argument("--seed", type=int, default=1)
-    run.add_argument("--out", default="results", help="katalog na wyniki (runs.csv jest dopisywany)")
+    run.add_argument("--out", help="katalog na wyniki, runs.csv jest dopisywany (domyślnie wyniki/<problem>)")
     run.add_argument("--jobs", type=int, default=1,
                      help="ile ataków naraz (osobne procesy; czasy mogą być zawyżone)")
     run.add_argument("--no-resume", action="store_true",
@@ -215,7 +222,8 @@ def main(argv: list[str] | None = None) -> int:
 
     rc = commands.add_parser("run-config", help="uruchom pomiar opisany plikiem JSON (experiments/)")
     rc.add_argument("config", help="np. experiments/lwe.json")
-    rc.add_argument("--out", required=True, help="katalog na wyniki (wznawia pomiar, jeśli runs.csv istnieje)")
+    rc.add_argument("--out", help="katalog na wyniki, wznawia pomiar, jeśli runs.csv istnieje "
+                                  "(domyślnie wyniki/<problem z pliku>, np. wyniki/lwe)")
     rc.add_argument("--jobs", type=int, default=1,
                     help="ile ataków naraz; zalecane najwyżej liczba rdzeni fizycznych - 1")
     rc.add_argument("--pilot", action="store_true",
@@ -236,8 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     rep = commands.add_parser("report", help="podsumowanie i wykresy z istniejących runs.csv")
     rep.add_argument("runs_csv", nargs="+",
                      help="jeden lub więcej plików runs.csv (np. LWE i SVP, by porównać metody kratowe)")
-    rep.add_argument("--out", help="katalog na wykresy i tabelę między rodzinami "
-                                   "(domyślnie katalog pierwszego runs.csv)")
+    rep.add_argument("--out", help="katalog na wykresy i tabelę między rodzinami (domyślnie "
+                                   "wyniki/porownanie dla kilku plików, katalog runs.csv dla jednego)")
     rep.set_defaults(func=cmd_report)
 
     args = parser.parse_args(argv)
